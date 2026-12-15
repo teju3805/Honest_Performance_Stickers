@@ -553,8 +553,9 @@ def normalize_manifest_partition(
     Convert a manifest partition to the canonical convention:
     bitstring character i represents graph node i.
 
-    The dataset generator stores partitions in reversed
-    bit order, so try the reversed string first.
+    The current generator writes partitions in node order. Manifests
+    made before December 2026 stored them in reversed bit order, so the
+    reversed string is still accepted.
     """
 
     if not isinstance(partition, str):
@@ -572,13 +573,13 @@ def normalize_manifest_partition(
     if not math.isfinite(optimum):
         raise ValueError("Optimum must be finite")
 
+    if abs(cut_value(graph, partition) - optimum) <= tolerance:
+        return partition
+
     reversed_partition = partition[::-1]
 
     if abs(cut_value(graph, reversed_partition) - optimum) <= tolerance:
         return reversed_partition
-
-    if abs(cut_value(graph, partition) - optimum) <= tolerance:
-        return partition
 
     raise ValueError(
         "Neither partition orientation matches the stored optimum"

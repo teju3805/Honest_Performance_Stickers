@@ -7,6 +7,11 @@ from qaoa_depth_runner import run_qaoa, calculate_expected_cut
 
 
 OPTIMIZERS = ("COBYLA", "NELDER-MEAD", "SPSA", "ADAM")
+INITIAL_STRATEGIES = ("fixed", "random")
+
+# Fixed starting angles used by the November pilot.
+FIXED_GAMMA = 0.5
+FIXED_BETA = 0.25
 
 
 def parameter_bounds(p):
@@ -15,6 +20,35 @@ def parameter_bounds(p):
         [(0.0, np.pi)] * p
         + [(0.0, np.pi / 2)] * p
     )
+
+
+def initial_angles(p, seed=42, strategy="fixed"):
+    """
+    Return the 2*p starting parameters [gammas..., betas...].
+
+    "fixed"  : gamma = 0.5, beta = 0.25 in every layer (pilot setting).
+               Every seed starts from the same point, so deterministic
+               optimizers (COBYLA, Nelder-Mead, Adam) repeat exactly.
+    "random" : angles drawn uniformly inside the parameter bounds from a
+               generator seeded by `seed`. Different seeds give
+               independent starts; the same seed reproduces the start.
+               The draw uses its own generator stream, so it does not
+               change the SPSA perturbations drawn from `seed`.
+    """
+    if strategy not in INITIAL_STRATEGIES:
+        raise ValueError(
+            f"Unknown initial strategy. Choose from {INITIAL_STRATEGIES}."
+        )
+
+    if strategy == "fixed":
+        return np.concatenate([
+            np.full(p, FIXED_GAMMA),
+            np.full(p, FIXED_BETA)
+        ])
+
+    start_rng = np.random.default_rng([int(seed), 1])
+    lower, upper = np.array(parameter_bounds(p), dtype=float).T
+    return start_rng.uniform(lower, upper)
 
 
 def clip_parameters(parameters, bounds):
@@ -31,7 +65,8 @@ def run_optimizer(
     optimizer="COBYLA",
     seed=42,
     max_evaluations=200,
-    initial_parameters=None
+    initial_parameters=None,
+    initial_strategy="fixed"
 ):
     """
     Optimize QAOA parameters using COBYLA, Nelder-Mead,
@@ -58,10 +93,9 @@ def run_optimizer(
     bounds = parameter_bounds(p)
 
     if initial_parameters is None:
-        initial_parameters = np.concatenate([
-            np.full(p, 0.5),
-            np.full(p, 0.25)
-        ])
+        initial_parameters = initial_angles(p, seed, initial_strategy)
+    else:
+        initial_strategy = "given"
 
     initial_parameters = clip_parameters(
         np.asarray(initial_parameters, dtype=float),
@@ -312,6 +346,8 @@ def run_optimizer(
         "optimizer": optimizer,
         "p": p,
         "seed": seed,
+        "initial_strategy": initial_strategy,
+        "initial_parameters": initial_parameters.tolist(),
         "best_gammas": best_parameters[:p].tolist(),
         "best_betas": best_parameters[p:].tolist(),
         "best_expected_cut": float(best_value),

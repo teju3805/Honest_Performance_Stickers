@@ -105,6 +105,8 @@ def run_one(graph, config, store, ledger_path, completed):
                 num_replicas=config["num_replicas"],
                 min_temp=config["min_temp"],
                 max_temp=config["max_temp"],
+                sa_schedule=config.get("sa_schedule", "fixed"),
+                num_temperature_steps=config.get("num_temperature_steps", 50),
             )
 
         elif solver == "qaoa_noiseless":
@@ -114,6 +116,7 @@ def run_one(graph, config, store, ledger_path, completed):
                 optimizer=config["optimizer"],
                 seed=seed,
                 max_evaluations=config["max_evaluations"],
+                initial_strategy=config.get("initial_strategy", "fixed"),
             )
 
         elif solver == "qaoa_noisy":
@@ -124,6 +127,7 @@ def run_one(graph, config, store, ledger_path, completed):
                 optimizer=config["optimizer"],
                 seed=seed,
                 max_evaluations=config["noise_max_evaluations"],
+                initial_strategy=config.get("initial_strategy", "fixed"),
             )
 
         else:
@@ -274,6 +278,15 @@ def build_parser():
     parser.add_argument("--num-sweeps", type=int, default=1000)
     parser.add_argument("--num-reads", type=int, default=5)
     parser.add_argument("--num-replicas", type=int, default=8)
+    parser.add_argument("--initial-strategy", choices=("random", "fixed"), default="random",
+                        help="QAOA starting angles: 'random' draws them from each run's seed so "
+                             "repeats are independent; 'fixed' reproduces the pilot "
+                             "(gamma=0.5, beta=0.25 for every run)")
+    parser.add_argument("--sa-schedule", choices=("geometric", "fixed"), default="geometric",
+                        help="'geometric' cools each SA chain from 5.0 to 0.1; 'fixed' reproduces "
+                             "the pilot's fixed-temperature Metropolis sweeps")
+    parser.add_argument("--temperature-steps", type=int, default=50,
+                        help="Number of temperatures in the SA cooling schedule")
     parser.add_argument("--include-noise", action="store_true")
     parser.add_argument("--noise-levels", type=parse_float_list, default=DEFAULT_NOISE_LEVELS)
     parser.add_argument("--noise-max-evaluations", type=int, default=20)
@@ -290,6 +303,8 @@ def main():
         raise SystemExit("--limit must be >= 0 and --repeats must be >= 1")
     if args.max_evaluations < 2 or args.noise_max_evaluations < 2:
         raise SystemExit("Evaluation budgets must be at least 2")
+    if args.temperature_steps < 1:
+        raise SystemExit("--temperature-steps must be >= 1")
 
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -306,6 +321,7 @@ def main():
     print(f"Split={args.split} | graphs={len(graphs)} | repeats={args.repeats}")
     print(f"QAOA optimizers={', '.join(OPTIMIZERS)} | p={args.p_values}")
     print(f"Evaluation budget={args.max_evaluations} | noise={args.include_noise}")
+    print(f"QAOA start angles={args.initial_strategy} | SA schedule={args.sa_schedule}")
     print("Resume ledger:", ledger_path)
     print("=" * 68)
 
@@ -322,6 +338,10 @@ def main():
                     "num_replicas": args.num_replicas,
                     "min_temp": 0.1, "max_temp": 5.0,
                 }
+                if classical_solver == "sa":
+                    config["sa_schedule"] = args.sa_schedule
+                    if args.sa_schedule == "geometric":
+                        config["num_temperature_steps"] = args.temperature_steps
                 run_one(graph, config, store, ledger_path, completed)
 
             if graph.n <= args.max_qaoa_nodes:
@@ -332,6 +352,7 @@ def main():
                             "solver": "qaoa_noiseless", "optimizer": optimizer,
                             "p": p, "seed": seed,
                             "max_evaluations": args.max_evaluations,
+                            "initial_strategy": args.initial_strategy,
                         }
                         run_one(graph, config, store, ledger_path, completed)
             else:
@@ -349,6 +370,7 @@ def main():
                                     "p": p, "seed": seed,
                                     "noise_probability": noise,
                                     "noise_max_evaluations": args.noise_max_evaluations,
+                                    "initial_strategy": args.initial_strategy,
                                 }
                                 run_one(graph, config, store, ledger_path, completed)
                 else:

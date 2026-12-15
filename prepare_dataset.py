@@ -27,7 +27,9 @@ def brute_force(g):
         a, b = idx[u], idx[v]
         cut += (((masks >> a) & 1) ^ ((masks >> b) & 1)) * int(d.get("weight", 1))
     k = int(cut.argmax())
-    return int(cut[k]), format(int(masks[k]), "0%db" % n)
+    # character i of the partition string is node i (node 0 first);
+    # format() writes the highest bit first, so reverse it
+    return int(cut[k]), format(int(masks[k]), "0%db" % n)[::-1]
 
 
 def write_gset(g, path):

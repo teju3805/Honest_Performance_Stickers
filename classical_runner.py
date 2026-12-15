@@ -2,6 +2,7 @@
 import time
 import numpy as np
 import numba
+import pandas as pd
 
 from pysa.sa import Solver
 from loader import to_pysa_qubo, cut_value
@@ -36,6 +37,31 @@ def validate_result(graph, state, reported_energy, tolerance=1e-5):
     }
 
 
+SA_SCHEDULES = ("geometric", "fixed")
+
+
+def annealing_temperatures(min_temp, max_temp, num_sweeps, num_steps):
+    """
+    Geometric cooling schedule from max_temp down to min_temp.
+
+    Returns (temperatures, sweeps_per_step). The sweeps add up to exactly
+    num_sweeps, so annealed SA does the same number of sweeps per chain as
+    parallel tempering does per replica.
+    """
+    num_steps = max(1, min(int(num_steps), int(num_sweeps)))
+
+    if num_steps == 1:
+        temperatures = np.array([min_temp], dtype=float)
+    else:
+        temperatures = np.geomspace(max_temp, min_temp, num_steps)
+
+    base, extra = divmod(int(num_sweeps), num_steps)
+    sweeps = np.full(num_steps, base, dtype=int)
+    sweeps[-1] += extra
+
+    return temperatures, sweeps
+
+
 def run_classical(
     graph,
     solver_type="sa",
@@ -44,10 +70,36 @@ def run_classical(
     num_reads=5,
     num_replicas=8,
     min_temp=0.1,
-    max_temp=5.0
+    max_temp=5.0,
+    sa_schedule="geometric",
+    num_temperature_steps=50
 ):
+    """
+    Run PySA on the graph's Max-Cut QUBO.
+
+    solver_type="pt": parallel tempering. num_replicas replicas at fixed,
+        geometrically spaced temperatures between min_temp and max_temp,
+        with replica exchange.
+
+    solver_type="sa" with sa_schedule="geometric" (default): simulated
+        annealing. num_replicas independent chains per read, each cooled
+        from max_temp to min_temp in num_temperature_steps steps, using
+        PySA's Metropolis sweeps and carrying each chain's state from one
+        temperature to the next. Same temperature range, sweeps and chains
+        as PT, so both classical solvers get equal effort.
+
+    solver_type="sa" with sa_schedule="fixed": the pilot configuration
+        (Metropolis replicas at fixed temperatures, no exchange, no
+        cooling). Kept only to reproduce the November pilot.
+    """
     if solver_type not in ("sa", "pt"):
         raise ValueError("solver_type must be 'sa' or 'pt'.")
+
+    if sa_schedule not in SA_SCHEDULES:
+        raise ValueError(f"sa_schedule must be one of {SA_SCHEDULES}.")
+
+    if num_temperature_steps <= 0:
+        raise ValueError("num_temperature_steps must be positive.")
 
     if num_sweeps <= 0 or num_reads <= 0 or num_replicas <= 0:
         raise ValueError("Sweeps, reads and replicas must be positive.")
@@ -64,12 +116,75 @@ def run_classical(
     )
 
     use_pt = solver_type == "pt"
+    annealed = solver_type == "sa" and sa_schedule == "geometric"
+
+    temperatures, sweeps_per_step = annealing_temperatures(
+        min_temp, max_temp, num_sweeps, num_temperature_steps
+    )
 
     def seed_all(value):
         np.random.seed(value)
         seed_numba_rng(int(value))
 
+    def anneal_once(schedule_temps, schedule_sweeps):
+        """
+        One annealing read: num_replicas chains cooled together through
+        the schedule. Returns a row shaped like a metropolis_update row.
+        """
+        states = "random"
+        best_state = None
+        best_energy = np.inf
+        init_us = 0
+        runtime_us = 0
+
+        for temp, sweeps in zip(schedule_temps, schedule_sweeps):
+            if sweeps <= 0:
+                continue
+
+            step = solver.metropolis_update(
+                num_sweeps=int(sweeps),
+                num_reads=1,
+                num_replicas=num_replicas,
+                temps=np.full(num_replicas, temp),
+                initialize_strategy=states,
+                parallel=False,
+                use_pt=False,
+                recompute_energy=True,
+                return_dataframe=False,
+                verbose=False
+            )[0]
+
+            init_us += int(step["init_time (us)"])
+            runtime_us += int(step["runtime (us)"])
+            states = np.asarray(step["states"], dtype=np.float32)
+
+            if float(step["best_energy"]) < best_energy:
+                best_energy = float(step["best_energy"])
+                best_state = np.asarray(step["best_state"]).copy()
+
+        return {
+            "states": states,
+            "energies": np.array(
+                [solver.get_energy(state) for state in states]
+            ),
+            "best_state": best_state,
+            "best_energy": best_energy,
+            "init_time (us)": init_us,
+            "runtime (us)": runtime_us,
+        }
+
     def execute(sweeps, reads):
+        if annealed:
+            if sweeps == num_sweeps:
+                schedule = (temperatures, sweeps_per_step)
+            else:
+                schedule = annealing_temperatures(
+                    min_temp, max_temp, sweeps, 1
+                )
+            return pd.DataFrame([
+                anneal_once(*schedule) for _ in range(reads)
+            ])
+
         return solver.metropolis_update(
             num_sweeps=sweeps,
             num_reads=reads,
@@ -169,7 +284,11 @@ def run_classical(
             "num_reads": num_reads,
             "num_replicas": num_replicas,
             "min_temp": min_temp,
-            "max_temp": max_temp
+            "max_temp": max_temp,
+            "sa_schedule": sa_schedule if solver_type == "sa" else None,
+            "num_temperature_steps": (
+                int(len(temperatures)) if annealed else None
+            )
         },
         "warmup_runtime_seconds": warmup_runtime,
         "wall_runtime_seconds": wall_runtime,

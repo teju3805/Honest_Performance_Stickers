@@ -7,7 +7,7 @@ from hybridq.noise.utils import add_depolarizing_noise
 from hybridq.dm.circuit.simulation import simulate as dm_simulate
 
 from qaoa_depth_runner import build_qaoa_circuit
-from optimizer_runner import parameter_bounds, clip_parameters
+from optimizer_runner import parameter_bounds, clip_parameters, initial_angles
 from loader import cut_value
 
 
@@ -64,7 +64,8 @@ def optimize_noisy_qaoa(
     noise_probability,
     optimizer="COBYLA",
     seed=42,
-    max_evaluations=100
+    max_evaluations=100,
+    initial_strategy="fixed"
 ):
     """Optimize noisy QAOA using COBYLA or SPSA."""
 
@@ -82,10 +83,10 @@ def optimize_noisy_qaoa(
     rng = np.random.default_rng(seed)
     bounds = parameter_bounds(p)
 
-    parameters = np.concatenate([
-        np.full(p, 0.5),
-        np.full(p, 0.25)
-    ])
+    parameters = clip_parameters(
+        initial_angles(p, seed, initial_strategy), bounds
+    )
+    initial_parameters = parameters.copy()
 
     evaluation_count = 0
     best_parameters = parameters.copy()
@@ -192,6 +193,8 @@ def optimize_noisy_qaoa(
         "p": p,
         "noise_probability": noise_probability,
         "seed": seed,
+        "initial_strategy": initial_strategy,
+        "initial_parameters": initial_parameters.tolist(),
         "gammas": best_parameters[:p].tolist(),
         "betas": best_parameters[p:].tolist(),
         "expected_cut": expected_cut,

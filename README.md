@@ -195,6 +195,18 @@ Additional limitations of the current pilot:
 - No real quantum hardware validation was performed in this pilot.
 - **No quantum advantage is established by the current results.**
 
+## Changes after the pilot (December 2026)
+
+These changes prepare the runner for the full Semester VIII grid. The November pilot results were produced before them and are unchanged.
+
+| Change | Files | Why |
+|---|---|---|
+| **Independent QAOA repeats.** `--initial-strategy random` (new Stage 8 default) draws the starting angles uniformly inside the bounds from each run's seed. `--initial-strategy fixed` reproduces the pilot (γ = 0.5, β = 0.25). | `optimizer_runner.py`, `noise_runner.py`, `stage8_experiments.py` | With a fixed start, COBYLA, Nelder–Mead and Adam repeat exactly, so success probability and TTS99 cannot be estimated. |
+| **Simulated annealing now anneals.** `--sa-schedule geometric` (new default) cools each chain from 5.0 to 0.1 in `--temperature-steps` steps (default 50) using PySA's Metropolis sweeps, with the same sweeps, chains and temperature range as PT. `--sa-schedule fixed` reproduces the pilot's fixed-temperature sweeps. | `classical_runner.py`, `stage8_experiments.py` | The pilot's "SA" ran 8 chains at fixed temperatures with no cooling schedule. |
+| **Partitions in node order.** `prepare_dataset.py` now writes character *i* of `optimal_partition` as node *i*; the 280 manifest strings were reversed to match and each was checked against its stored optimum. The loader still accepts the old order. | `prepare_dataset.py`, `instances/manifest.csv`, `loader.py` | 257 of 280 stored partitions were in reversed bit order. Instance files and optima are unchanged. |
+
+Settings for each run are recorded in `results/stage8_run_ledger.jsonl` (`initial_strategy`, `sa_schedule`, `num_temperature_steps`).
+
 ## Repository branch and implementation record
 
 The Stage 8/9 implementation report records the final deliverables in branch `feature/remaining-implementation`, at commit:
@@ -203,7 +215,7 @@ The Stage 8/9 implementation report records the final deliverables in branch `fe
 374eada — Complete Stage 8 experiments and Stage 9 performance stickers
 ```
 
-That commit was recorded locally in the implementation report as **not yet pushed to GitHub**. Check the repository's current branch and commit history before assuming that commit is present on the remote default branch.
+That commit is on `main`.
 
 ## Project objective
 
