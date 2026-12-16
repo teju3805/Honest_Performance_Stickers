@@ -370,7 +370,7 @@ def noise_figure(noise_records):
                 ys.append(float(np.mean(v)) if v else np.nan)
                 table[f"{opt}|p{p}|{z}"] = {"mean_expected_ratio": ys[-1], "runs": len(v)}
             ax.plot(range(len(levels)), ys, color=COLOURS[i], linewidth=2, marker="o", markersize=5,
-                    label=opt.title())
+                    label={"COBYLA": "COBYLA", "NELDER-MEAD": "Nelder–Mead", "SPSA": "SPSA", "ADAM": "Adam"}[opt])
         ax.set_xticks(range(len(levels)), [str(z) for z in levels])
         _style(ax, f"p = {p}", "depolarizing probability per gate", "expected cut ÷ optimum" if p == 1 else "")
     axes[0].legend(frameon=False, fontsize=8)

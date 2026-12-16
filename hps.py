@@ -121,12 +121,23 @@ def cmd_run(args):
 def cmd_validate(args):
     from sticker_v1 import validate
     bad = 0
+    total = 0
     for path in args.stickers:
-        problems = validate(json.loads(Path(path).read_text()))
-        print(f"{path}: {'valid' if not problems else 'INVALID'}")
-        for p in problems:
-            print("   -", p)
-        bad += bool(problems)
+        text = Path(path).read_text()
+        if path.endswith(".jsonl"):
+            items = [(f"{path}:{i}", json.loads(line))
+                     for i, line in enumerate(text.splitlines(), 1) if line.strip()]
+        else:
+            items = [(path, json.loads(text))]
+        for name, sticker in items:
+            total += 1
+            problems = validate(sticker)
+            if problems or len(items) == 1:
+                print(f"{name}: {'valid' if not problems else 'INVALID'}")
+            for p in problems:
+                print("   -", p)
+            bad += bool(problems)
+    print(f"{total - bad} of {total} stickers valid")
     sys.exit(1 if bad else 0)
 
 

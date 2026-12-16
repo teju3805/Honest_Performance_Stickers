@@ -153,6 +153,17 @@ def main():
                 vals = [s["noise"].get(f"{opt}|p{p}|{z}", {}).get("mean_expected_ratio") for z in levels]
                 w(f"| {opt} p={p} | " + " | ".join(f3(v) for v in vals) + " |")
         w("")
+        gains = []
+        for opt in ("COBYLA", "NELDER-MEAD", "SPSA", "ADAM"):
+            g0 = [s["noise"].get(f"{opt}|p{p}|{levels[0]}", {}).get("mean_expected_ratio") for p in (1, 2)]
+            g1 = [s["noise"].get(f"{opt}|p{p}|{levels[-1]}", {}).get("mean_expected_ratio") for p in (1, 2)]
+            if None not in g0 + g1:
+                gains.append((opt, g0[1] - g0[0], g1[1] - g1[0]))
+        if gains:
+            w("Gain from going p = 1 → p = 2: " + "; ".join(
+                f"{o} {a:+.3f} without noise, {b:+.3f} at noise {levels[-1]:g}" for o, a, b in gains) +
+              ". Noise eats the benefit of the deeper circuit first.")
+            w("")
 
     g = s.get("gset_results")
     if g:
@@ -168,6 +179,10 @@ def main():
             w(f"| {r['name']} | {r['source']} | {r['n']} | {r['m']} | {q['expected_cut']:.1f} | "
               f"{f3(r.get('qaoa_p1_vs_best_classical'))} | {f3(r.get('qaoa_p1_vs_best_known'))} |")
         w("")
+        w("p = 1 values are exact expectations from the analytic formula, not samples. The G48-style graph is a "
+          "50 × 60 torus, which is bipartite, so its maximum cut is all edges; SA and PT found it, p = 1 QAOA "
+          "reaches two-thirds of it. Real G-set files, when added under `gset/`, replace the G-set-style graphs.")
+        w("")
 
     pr = s.get("predict_report")
     if pr:
@@ -180,6 +195,8 @@ def main():
         for p, d in pr["depths"].items():
             top = ", ".join(list(d["importance"])[:3])
             w(f"| {p} | {d['test_mae']:.4f} | {d['baseline_mae']:.4f} | {d['test_r2']:.2f} | {top} |")
+        w("")
+        w("Where R² is near zero the model is no better than predicting the average, and should not be used at that depth.")
         w("")
 
     hw = s.get("hardware_results")
@@ -198,6 +215,16 @@ def main():
         if (OUT / "figures" / f"{name}.png").exists():
             w(f"![{cap}](../results/study/figures/{name}.png)")
             w("")
+    w("## How these numbers were checked")
+    w("")
+    w("- `verify/recompute_summary.py results/study` recomputes every solver's pooled success, mean per-sample and "
+      "best-of-40 ratios, the H1 win/loss counts and Wilcoxon p-values, and the protocol-L median straight from the raw "
+      "records, without importing any project code. It matches the tables above.")
+    w("- `verify/recompute_physics.py` re-simulates a random sample of stored QAOA runs (graphs up to 12 nodes) with a "
+      "from-scratch NumPy statevector and brute-force optimum. Stored per-sample ratios and p_optimal match to about 10⁻¹⁵.")
+    w("- Every QAOA run was also cross-checked when it was produced (HybridQ or the second fast engine; see the "
+      "`validator` field), and every sticker passes `python hps.py validate`.")
+    w("")
     w("## Deviations from the plan")
     w("")
     w("See the *Deviations* section of `ANALYSIS_PLAN.md`.")

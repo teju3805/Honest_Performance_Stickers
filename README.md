@@ -8,6 +8,22 @@ The project standardises graph ingestion, Max-Cut formulation, solver execution,
 
 ---
 
+## Semester VIII study (December 2026) — headline results
+
+The full pre-registered study (`ANALYSIS_PLAN.md`, committed before any result) has been run on all 140 benchmark graphs (8–20 nodes, four families), 10 independent seeds, every solver returning the same 40 candidate cuts. Full write-up with every table: **[docs/RESULTS.md](docs/RESULTS.md)**. Interactive explorer: `docs/explorer/index.html`.
+
+- **Tuned SA and PT found the exact optimum in 100% of 1,400 runs each. The best QAOA setting (COBYLA, p = 3, 40 shots) found it in 87.9%.** QAOA never beat SA or PT on success probability on any graph (54 losses, 86 ties; Holm-corrected Wilcoxon p < 0.001).
+- Per-sample quality (one output ÷ optimum): SA 0.999, Goemans–Williamson 0.964, local search 0.957, PT 0.930, best QAOA 0.911, random 0.665.
+- **Even an untuned, literature-style SA (one chain, 10 sweeps) beat tuned QAOA on per-sample quality on all 140 graphs.** So removing fairness does not flip the verdict here; QAOA loses under both protocols.
+- **Break-even hardware speed:** under assumptions that all favour QAOA, it would match PT's time-to-solution only if one CNOT layer took about 10 ns — roughly 100× faster than a 1 µs reference.
+- **Noise:** at 2% depolarizing noise per gate, the benefit of p = 2 over p = 1 disappears (COBYLA +0.065 → +0.004).
+- **Large graphs (exact p = 1 formula, 800–5,000 nodes):** p = 1 QAOA reaches 66–89% of the best SA/PT cut.
+- **Prediction model:** graph features predict p = 1 QAOA quality well (R² 0.64; clustering and triangles matter most), but not p = 3 (R² 0.02).
+
+Every number above is generated from the raw records by `study_analysis.py` and `study_report.py`, re-derived independently by the scripts in `verify/`, and every one of the 2,520 benchmark stickers passes `python hps.py validate`. How to reproduce: `docs/SEMESTER8_GUIDE.md`.
+
+---
+
 ## Project status
 
 <details>

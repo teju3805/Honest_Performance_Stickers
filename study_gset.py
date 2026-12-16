@@ -89,21 +89,31 @@ def load_sources():
     return [make_style(*row) for row in STYLE], {}
 
 
-def classical(graph, solver, sweeps, seed=1):
-    """PySA uses a dense QUBO, so effort is reduced above 1,000 nodes (recorded)."""
-    reads = 5
-    if graph.n > 1000:
-        sweeps, reads = min(sweeps, 200), 1
+def tuned(solver):
+    """The frozen tuned configuration (results/study/tuning_choice.json)."""
+    path = Path(__file__).resolve().parent / "results" / "study" / "tuning_choice.json"
+    if path.exists():
+        return json.loads(path.read_text())[solver]["chosen"]["config"]
+    return {"sweeps": 1000, "max_temp": 5.0, "min_temp": 0.1, "reads": 5, "chains": 8, "steps": 50}
+
+
+def classical(graph, solver, sweeps=None, seed=1):
+    """Same tuned settings and effort as the benchmark on every graph."""
+    c = tuned(solver)
+    sweeps = sweeps or c["sweeps"]
     start = time.perf_counter()
     r = run_classical(graph, solver_type=solver, seed=seed, num_sweeps=sweeps,
-                      num_reads=reads, num_replicas=8)
+                      num_reads=c["reads"], num_replicas=c["chains"],
+                      min_temp=c["min_temp"], max_temp=c["max_temp"],
+                      num_temperature_steps=min(c.get("steps", 50), sweeps))
     return {"best_cut": float(r["best_cut"]), "seconds": time.perf_counter() - start,
-            "sweeps": sweeps, "reads": reads, "chains": 8}
+            "sweeps": sweeps, "reads": c["reads"], "chains": c["chains"],
+            "max_temp": c["max_temp"], "min_temp": c["min_temp"]}
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--sweeps", type=int, default=1000)
+    parser.add_argument("--sweeps", type=int, default=None, help="default: tuned value")
     parser.add_argument("--skip-classical", action="store_true")
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)

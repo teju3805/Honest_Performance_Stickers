@@ -28,4 +28,4 @@ jobs:
           python -m pytest -q tests/ test_noise_runner.py test_results_store.py test_results_integration.py
       - name: Check committed stickers
         run: |
-          if ls results/study/stickers/*.json >/dev/null 2>&1; then python hps.py validate results/study/stickers/*.json; fi
+          if ls results/study/stickers/*.json >/dev/null 2>&1; then python hps.py validate results/study/stickers.jsonl results/study/stickers/*.json; fi
