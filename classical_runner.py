@@ -104,7 +104,7 @@ def run_classical(
     if num_sweeps <= 0 or num_reads <= 0 or num_replicas <= 0:
         raise ValueError("Sweeps, reads and replicas must be positive.")
 
-    if min_temp <= 0 or max_temp <= min_temp:
+    if min_temp <= 0 or max_temp < min_temp:
         raise ValueError("Invalid temperature range.")
 
     qubo = np.asarray(to_pysa_qubo(graph), dtype=np.float32)

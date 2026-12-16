@@ -4,10 +4,23 @@ import numpy as np
 from scipy.optimize import minimize
 
 from qaoa_depth_runner import run_qaoa, calculate_expected_cut
+from fast_qaoa import MaxCutQAOA
+
+
+BACKENDS = ("hybridq", "fast")
+
+# Largest graph whose final angles are re-checked with HybridQ when the
+# fast backend is used (HybridQ's Python expected-cut loop is slow above this).
+HYBRIDQ_VALIDATION_MAX_NODES = 12
+
+# HybridQ simulates in single precision (complex64), so cross-checks
+# between the two simulators use this tolerance.
+CROSS_CHECK_TOLERANCE = 1e-4
 
 
 OPTIMIZERS = ("COBYLA", "NELDER-MEAD", "SPSA", "ADAM")
 INITIAL_STRATEGIES = ("fixed", "random")
+GRAPH_STRATEGIES = ("fixed_angle",)
 
 # Fixed starting angles used by the November pilot.
 FIXED_GAMMA = 0.5
@@ -51,6 +64,37 @@ def initial_angles(p, seed=42, strategy="fixed"):
     return start_rng.uniform(lower, upper)
 
 
+def fixed_angle_p1(graph):
+    """
+    Known good p = 1 angles for (near-)regular graphs: for a triangle-free
+    d-regular graph the p = 1 expected cut is maximised at
+    gamma = arctan(1 / sqrt(d - 1)), beta = pi / 8 (Wang, Hadfield, Jiang
+    and Rieffel 2018; Wurtz and Lykov 2021). Uses the rounded mean degree,
+    so it is a heuristic start for irregular graphs, not an optimum.
+    """
+    if graph.n == 0 or graph.m == 0:
+        return np.array([0.5, np.pi / 8])
+    degree = max(2, int(round(2 * graph.m / graph.n)))
+    return np.array([np.arctan(1 / np.sqrt(degree - 1)), np.pi / 8])
+
+
+def interp_angles(gammas, betas):
+    """
+    INTERP initialisation (Zhou et al., PRX 10, 021067, 2020): linear
+    interpolation of the optimised depth-p angles to a depth-(p+1) start.
+    """
+    def extend(values):
+        values = np.asarray(values, dtype=float)
+        p = len(values)
+        padded = np.concatenate([[0.0], values, [0.0]])
+        return np.array([
+            (i - 1) / p * padded[i - 1] + (p - i + 1) / p * padded[i]
+            for i in range(1, p + 2)
+        ])
+
+    return np.concatenate([extend(gammas), extend(betas)])
+
+
 def clip_parameters(parameters, bounds):
     """Keep all parameters within their valid ranges."""
     return np.array([
@@ -66,7 +110,11 @@ def run_optimizer(
     seed=42,
     max_evaluations=200,
     initial_parameters=None,
-    initial_strategy="fixed"
+    initial_strategy="fixed",
+    backend="hybridq",
+    shots=0,
+    initial_label=None,
+    optimizer_options=None
 ):
     """
     Optimize QAOA parameters using COBYLA, Nelder-Mead,
@@ -74,7 +122,37 @@ def run_optimizer(
 
     All optimizers share the same objective-evaluation budget.
     Final validation is counted separately.
+
+    backend="hybridq": every evaluation runs the HybridQ circuit (pilot).
+    backend="fast": evaluations use fast_qaoa.MaxCutQAOA; the final
+        angles are re-checked with HybridQ for graphs up to
+        HYBRIDQ_VALIDATION_MAX_NODES nodes and with the independent
+        NumPy engine above that.
+    shots > 0: also sample that many bitstrings from the final state and
+        report the best sampled cut. The probability of measuring an
+        optimal cut (p_optimal) is always reported exactly.
+    initial_label: name recorded for given initial_parameters
+        (for example "interp" or "transfer").
+    optimizer_options: tunable settings, defaults = pilot values:
+        rhobeg (COBYLA, 0.2), simplex_scale (Nelder-Mead initial simplex
+        size, None = SciPy default), spsa_a (0.08), spsa_c (0.12),
+        adam_lr (0.025).
     """
+
+    options = {
+        "rhobeg": 0.2,
+        "simplex_scale": None,
+        "spsa_a": 0.08,
+        "spsa_c": 0.12,
+        "adam_lr": 0.025,
+    }
+    unknown = set(optimizer_options or {}) - set(options)
+    if unknown:
+        raise ValueError(f"Unknown optimizer options: {sorted(unknown)}")
+    options.update(optimizer_options or {})
+
+    if backend not in BACKENDS:
+        raise ValueError(f"backend must be one of {BACKENDS}.")
 
     optimizer = optimizer.upper().replace("_", "-")
 
@@ -92,10 +170,16 @@ def run_optimizer(
     rng = np.random.default_rng(seed)
     bounds = parameter_bounds(p)
 
-    if initial_parameters is None:
+    if initial_parameters is None and initial_strategy == "fixed_angle":
+        if p != 1:
+            raise ValueError("fixed_angle starting angles are defined for p = 1 only.")
+        initial_parameters = fixed_angle_p1(graph)
+    elif initial_parameters is None:
         initial_parameters = initial_angles(p, seed, initial_strategy)
     else:
-        initial_strategy = "given"
+        initial_strategy = initial_label or "given"
+
+    simulator = MaxCutQAOA(graph)
 
     initial_parameters = clip_parameters(
         np.asarray(initial_parameters, dtype=float),
@@ -120,15 +204,20 @@ def run_optimizer(
 
         parameters = clip_parameters(parameters, bounds)
 
-        statevector = run_qaoa(
-            graph,
-            parameters[:p],
-            parameters[p:]
-        )
+        if backend == "fast":
+            expected_cut = simulator.expected_cut(
+                parameters[:p], parameters[p:]
+            )
+        else:
+            statevector = run_qaoa(
+                graph,
+                parameters[:p],
+                parameters[p:]
+            )
 
-        expected_cut = calculate_expected_cut(
-            graph, statevector
-        )
+            expected_cut = calculate_expected_cut(
+                graph, statevector
+            )
 
         evaluation_count += 1
         history.append(float(expected_cut))
@@ -160,17 +249,25 @@ def run_optimizer(
                 options=(
                     {
                         "maxiter": max_evaluations,
-                        "rhobeg": 0.2,
+                        "rhobeg": float(options["rhobeg"]),
                         "tol": 1e-3,
                         "disp": False
                      }
                     if optimizer == "COBYLA"
                     else {
-                        
                         "maxfev": max_evaluations,
                         "xatol": 1e-3,
                         "fatol": 1e-3,
-                        "disp": False
+                        "disp": False,
+                        **(
+                            {"initial_simplex": np.vstack([
+                                initial_parameters,
+                                initial_parameters
+                                + float(options["simplex_scale"]) * np.eye(2 * p)
+                            ])}
+                            if options["simplex_scale"] is not None
+                            else {}
+                        )
                     }
                 )  
             )  
@@ -185,8 +282,8 @@ def run_optimizer(
             parameters = initial_parameters.copy()
             iterations = max_evaluations // 2
 
-            a = 0.08
-            c = 0.12
+            a = float(options["spsa_a"])
+            c = float(options["spsa_c"])
             alpha = 0.602
             gamma = 0.101
 
@@ -235,7 +332,7 @@ def run_optimizer(
 
             parameters = initial_parameters.copy()
 
-            learning_rate = 0.025
+            learning_rate = float(options["adam_lr"])
             beta1 = 0.9
             beta2 = 0.999
             epsilon = 1e-8
@@ -319,28 +416,48 @@ def run_optimizer(
 
     wall_runtime = time.perf_counter() - start_time
 
-    # Validate the best parameters found during optimization.
+    # Validate the best parameters found during optimization with an
+    # independent simulator path.
     validation_start = time.perf_counter()
 
-    best_statevector = run_qaoa(
-        graph,
-        best_parameters[:p],
-        best_parameters[p:]
-    )
+    if backend == "hybridq" or graph.n <= HYBRIDQ_VALIDATION_MAX_NODES:
+        best_statevector = run_qaoa(
+            graph,
+            best_parameters[:p],
+            best_parameters[p:]
+        )
 
-    validation_expected_cut = calculate_expected_cut(
-        graph,
-        best_statevector
-    )
+        validation_expected_cut = calculate_expected_cut(
+            graph,
+            best_statevector
+        )
+        validator = "hybridq"
+        tolerance = 1e-5 if backend == "hybridq" else CROSS_CHECK_TOLERANCE
+    else:
+        other_engine = "numpy" if simulator.engine == "c" else "c"
+        try:
+            checker = MaxCutQAOA(graph, engine=other_engine)
+        except RuntimeError:
+            checker = MaxCutQAOA(graph, engine="numpy")
+        validation_expected_cut = checker.expected_cut(
+            best_parameters[:p], best_parameters[p:]
+        )
+        validator = f"fast-{checker.engine}"
+        tolerance = 1e-8
 
     validation_runtime = time.perf_counter() - validation_start
 
     if not np.isclose(
         validation_expected_cut,
         best_value,
-        atol=1e-5
+        atol=tolerance * max(1.0, abs(best_value))
     ):
         raise RuntimeError("Final validation did not match best result.")
+
+    analysis = simulator.analyse(
+        best_parameters[:p], best_parameters[p:],
+        shots=shots, seed=None if shots <= 0 else int(seed) + 7919
+    )
 
     return {
         "optimizer": optimizer,
@@ -356,6 +473,17 @@ def run_optimizer(
         "optimizer_message": optimizer_message,
         "objective_evaluations": evaluation_count,
         "validation_evaluations": 1,
+        "backend": backend,
+        "optimizer_options": options,
+        "engine": simulator.engine if backend == "fast" else "hybridq-numpy",
+        "validator": validator,
+        "optimum": analysis["optimum"],
+        "expected_ratio": analysis["expected_ratio"],
+        "p_optimal": analysis["p_optimal"],
+        "shots": analysis["shots"],
+        "best_sampled_cut": analysis.get("best_sampled_cut"),
+        "best_sampled_bitstring": analysis.get("best_sampled_bitstring"),
+        "shots_at_optimum": analysis.get("shots_at_optimum"),
         "wall_runtime_seconds": float(wall_runtime),
         "validation_runtime_seconds": float(validation_runtime),
         "history": history
