@@ -1,0 +1,87 @@
+{
+  "schema": "hps-sticker/1.0",
+  "instance": {
+    "name": "er_n20_p25_s5121",
+    "nodes": 20,
+    "edges": 40,
+    "family": "er25",
+    "optimum": 32.0,
+    "optimum_kind": "exact (brute force)"
+  },
+  "solver": {
+    "name": "qaoa",
+    "config": {
+      "optimizer": "COBYLA",
+      "p": 3,
+      "start": "heuristic",
+      "options": {
+        "rhobeg": 0.1
+      },
+      "budget": 100
+    }
+  },
+  "runs": 10,
+  "success": {
+    "definition": "best of 40 output cuts equals the exact optimum",
+    "successes": 4,
+    "probability": 0.4,
+    "wilson95": [
+      0.16818032970623614,
+      0.6873262302663417
+    ]
+  },
+  "quality": {
+    "per_sample_ratio": 0.8851507808401827,
+    "best_of_40_ratio": 0.98125,
+    "p_optimal": 0.030127129319892327
+  },
+  "cost": {
+    "seconds_per_run": 2.551139939599989,
+    "time_kind": "simulation seconds on a classical computer",
+    "objective_evaluations": 62.0,
+    "cumulative_evaluations": 128.0
+  },
+  "tts99": {
+    "seconds": 22.998912042656826,
+    "interval95": [
+      10.105354477268504,
+      63.801775008122554
+    ],
+    "time_kind": "simulation seconds on a classical computer"
+  },
+  "grade": "D",
+  "provenance": {
+    "git_commit": "06d451c2de8b202c2ce68f9c02fc8eee2f9744bf",
+    "uncommitted_changes": false,
+    "packages": {
+      "numpy": "2.2.6",
+      "scipy": "1.15.3",
+      "networkx": "3.4.2",
+      "hybridq": "0.8.2",
+      "pysa": "0.1.0",
+      "cvxpy": "1.7.5"
+    },
+    "python": "3.10.20",
+    "machine": "Linux x86_64",
+    "qaoa_engine": "c",
+    "created_utc": "2026-12-16T07:45:40+00:00",
+    "seeds": [
+      100,
+      101,
+      102,
+      103,
+      104,
+      105,
+      106,
+      107,
+      108,
+      109
+    ]
+  },
+  "limitations": [
+    "Noiseless statevector simulation; real hardware adds noise.",
+    "Run time is classical simulation time, not quantum hardware time.",
+    "Per-sample quality is the exact expected cut of the final state."
+  ],
+  "fingerprint": "22fe87c21117503a"
+}

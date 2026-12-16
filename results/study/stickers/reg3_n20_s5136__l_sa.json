@@ -1,0 +1,77 @@
+{
+  "schema": "hps-sticker/1.0",
+  "instance": {
+    "name": "reg3_n20_s5136",
+    "nodes": 20,
+    "edges": 30,
+    "family": "reg3",
+    "optimum": 26.0,
+    "optimum_kind": "exact (brute force)"
+  },
+  "solver": {
+    "name": "l_sa",
+    "config": {
+      "sweeps": 10,
+      "chains": 1,
+      "temperature": 1.0
+    }
+  },
+  "runs": 10,
+  "success": {
+    "definition": "best of 40 output cuts equals the exact optimum",
+    "successes": 1,
+    "probability": 0.1,
+    "wilson95": [
+      0.017876213095072896,
+      0.4041500267952385
+    ]
+  },
+  "quality": {
+    "per_sample_ratio": 0.9038461538461539,
+    "best_of_40_ratio": 0.9038461538461539,
+    "p_optimal": null
+  },
+  "cost": {
+    "seconds_per_run": 0.0014757166998606408,
+    "time_kind": "wall-clock seconds"
+  },
+  "tts99": {
+    "seconds": 0.06450164472650954,
+    "interval95": [
+      0.013125469304266564,
+      0.37675771633961075
+    ],
+    "time_kind": "wall-clock seconds"
+  },
+  "grade": "E",
+  "provenance": {
+    "git_commit": "06d451c2de8b202c2ce68f9c02fc8eee2f9744bf",
+    "uncommitted_changes": false,
+    "packages": {
+      "numpy": "2.2.6",
+      "scipy": "1.15.3",
+      "networkx": "3.4.2",
+      "hybridq": "0.8.2",
+      "pysa": "0.1.0",
+      "cvxpy": "1.7.5"
+    },
+    "python": "3.10.20",
+    "machine": "Linux x86_64",
+    "qaoa_engine": "c",
+    "created_utc": "2026-12-16T07:45:31+00:00",
+    "seeds": [
+      100,
+      101,
+      102,
+      103,
+      104,
+      105,
+      106,
+      107,
+      108,
+      109
+    ]
+  },
+  "limitations": [],
+  "fingerprint": "872fe8e13325b4d1"
+}

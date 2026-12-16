@@ -182,6 +182,15 @@ button:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:3px s
   <p class="note" id="benote"></p>
 </div></section>
 
+<section class="band tests" id="beyond"><div class="wrap">
+  <h2>Beyond the benchmark</h2>
+  <div class="cards">
+    <div><h3>Noise eats the depth gain</h3><div class="bars" id="noise"></div><p class="note" id="noisenote"></p></div>
+    <div><h3>Large graphs, exact p = 1</h3><div class="bars" id="gset"></div><p class="note">p = 1 QAOA expected cut ÷ best SA/PT cut, from the exact formula (800–5,000 nodes).</p></div>
+    <div><h3>Can graph features predict QAOA?</h3><div class="bars" id="predict"></div><p class="note">R² on the held-out benchmark split. Near zero = no better than guessing the average.</p></div>
+  </div>
+</div></section>
+
 <section class="band" style="background:var(--band)"><div class="wrap">
   <h2>Method and limits</h2>
   <p>Settings were tuned with equal effort (8 candidates per solver) on a separate tuning split; the analysis plan was committed before any benchmark result existed. Every solver returns 40 cuts per run; success means the best of those 40 equals the brute-force optimum. QAOA is simulated without noise; its run times are simulation times on a classical computer, never quantum hardware times.</p>
@@ -273,11 +282,11 @@ const bar = (name, v, max, txt, neg) => `<div class="br"><span>${esc(name)}</spa
 const ladderKeys = [best, 'sa', 'pt', 'gw', 'local_search', 'random', 'l_sa'].filter(k => D.solvers[k] && D.solvers[k].m2 != null);
 document.getElementById('ladder').innerHTML = ladderKeys.map(k => bar(lab(k), D.solvers[k].m2, 1, f3(D.solvers[k].m2))).join('');
 const L = D.H2.protocol_L, Fs = D.H2.protocol_F;
-const flipRows = [['L: QAOA − untuned SA (quality)', L.median_difference], ['F: QAOA − tuned SA (success)', Fs.sa.median_difference], ['F: QAOA − tuned PT (success)', Fs.pt.median_difference]];
+const flipRows = [['L: QAOA − untuned SA', L.median_difference], ['F: QAOA − tuned SA', Fs.sa.median_difference_m2], ['F: QAOA − tuned PT', Fs.pt.median_difference_m2]];
 const fmax = Math.max(...flipRows.map(r => Math.abs(r[1])), 0.01);
 document.getElementById('flip').innerHTML = flipRows.map(([n, v]) => bar(n, v, fmax, (v > 0 ? '+' : '') + v.toFixed(3), v < 0)).join('');
-const flipped = Fs.sa.flip_vs_L || Fs.pt.flip_vs_L;
-document.getElementById('flipnote').textContent = 'Median per-graph difference (positive = QAOA ahead). ' +
+const flipped = Fs.sa.flip_vs_L_m2 || Fs.pt.flip_vs_L_m2;
+document.getElementById('flipnote').textContent = 'Median per-graph difference in per-sample quality (positive = QAOA ahead). ' +
   (flipped ? 'The sign changes between protocols: removing fairness changes the verdict.' : 'The sign does not change: QAOA trails under both protocols, by different margins.');
 document.getElementById('depth').innerHTML = Object.entries(D.H4).map(([opt, h]) =>
   [1, 2, 3].map(p => bar(`${({'COBYLA':'COBYLA','NELDER-MEAD':'Nelder–Mead','SPSA':'SPSA','ADAM':'Adam'})[opt] || opt} p=${p}`, h['mean_m2_p' + p], 1, f3(h['mean_m2_p' + p]))).join('')).join('');
@@ -294,6 +303,16 @@ if (be.length) {
   const ratio = be.map(([n, t]) => t > 0 ? 1e-6 / t : Infinity);
   document.getElementById('benote').textContent = `Bar length is on a log scale. At ${be[be.length - 1][0]} nodes the gates would need to be about ${Math.round(ratio[ratio.length - 1]).toLocaleString()}× faster than 1 µs per layer.`;
 }
+if (D.noise) {
+  const lv = [...new Set(Object.keys(D.noise).map(k => k.split('|')[2]))].sort((a, b) => +a - +b);
+  const g = (p, z) => (D.noise[`COBYLA|p${p}|${z}`] || {}).mean_expected_ratio;
+  const gains = lv.map(z => g(2, z) - g(1, z));
+  const gmax = Math.max(...gains.filter(Number.isFinite), 0.01);
+  document.getElementById('noise').innerHTML = lv.map((z, i) => bar(`noise ${+z}`, Math.max(0, gains[i]), gmax, (gains[i] >= 0 ? '+' : '') + gains[i].toFixed(3))).join('');
+  document.getElementById('noisenote').textContent = 'COBYLA, gain in expected cut ÷ optimum from p = 1 to p = 2, by depolarizing probability per gate (8-node graphs).';
+} else document.getElementById('beyond').querySelector('.cards > div').remove();
+if (D.gset) document.getElementById('gset').innerHTML = D.gset.filter(r => r.qaoa_p1_vs_best_classical != null).map(r => bar(r.name, r.qaoa_p1_vs_best_classical, 1, f3(r.qaoa_p1_vs_best_classical))).join('');
+if (D.predict) document.getElementById('predict').innerHTML = Object.entries(D.predict).map(([p, d]) => bar('p = ' + p, Math.max(0, d.test_r2), 1, d.test_r2.toFixed(2))).join('');
 document.getElementById('prov').textContent = 'Data from commit ' + (D.commit || 'unknown').slice(0, 12) + '. Regenerate with: python study_analysis.py && python study_explorer.py';
 }
 </script>
