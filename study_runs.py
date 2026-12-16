@@ -65,6 +65,12 @@ def running_best_at(history, budgets=HISTORY_BUDGETS):
 
 
 # ---------------------------------------------------------------- QAOA
+# HybridQ cross-checks every run on graphs of up to 12 nodes when this is
+# None. Set to a set of seeds to cross-check only those runs with HybridQ and
+# the rest with the second fast engine (see ANALYSIS_PLAN.md, Deviations 5).
+HYBRIDQ_CHECK_SEEDS = {100, 105, 900, 901}
+
+
 def run_qaoa_chain(graph, optimizer, seed, start="random", optimizer_options=None,
                    budget=QAOA_BUDGET, depths=(1, 2, 3), shots=OUTPUT_SAMPLES):
     """
@@ -81,7 +87,9 @@ def run_qaoa_chain(graph, optimizer, seed, start="random", optimizer_options=Non
         kwargs = dict(graph=graph, p=p, optimizer=optimizer, seed=int(seed) * 10 + p,
                       simulator=simulator,
                       max_evaluations=budget, backend="fast", shots=shots,
-                      optimizer_options=optimizer_options)
+                      optimizer_options=optimizer_options,
+                      hybridq_check=(None if HYBRIDQ_CHECK_SEEDS is None
+                                     else int(seed) in HYBRIDQ_CHECK_SEEDS))
         if start == "heuristic" and p == 1:
             kwargs["initial_strategy"] = "fixed_angle"
         elif start == "heuristic" and previous is not None:

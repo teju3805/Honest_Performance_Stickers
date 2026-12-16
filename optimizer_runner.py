@@ -116,8 +116,8 @@ def run_optimizer(
     initial_label=None,
     optimizer_options=None,
     objective=None,
-    simulator=None
-):
+    simulator=None,
+    hybridq_check=None):
     """
     Optimize QAOA parameters using COBYLA, Nelder-Mead,
     SPSA, or Adam.
@@ -432,7 +432,9 @@ def run_optimizer(
         validation_expected_cut = objective(best_parameters[:p], best_parameters[p:])
         validator = "objective-repeat"
         tolerance = 1e-9
-    elif backend == "hybridq" or graph.n <= HYBRIDQ_VALIDATION_MAX_NODES:
+    elif backend == "hybridq" or (
+        graph.n <= HYBRIDQ_VALIDATION_MAX_NODES and hybridq_check is not False
+    ):
         best_statevector = run_qaoa(
             graph,
             best_parameters[:p],

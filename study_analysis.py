@@ -47,7 +47,8 @@ def solver_key(r):
 def label(key):
     if key.startswith("qaoa|"):
         _, opt, p = key.split("|")
-        return f"QAOA {opt.title().replace('Nelder-Mead', 'Nelder–Mead')} {p}"
+        names = {"COBYLA": "COBYLA", "NELDER-MEAD": "Nelder–Mead", "SPSA": "SPSA", "ADAM": "Adam"}
+        return f"QAOA {names.get(opt, opt)} {p}"
     return BASELINE_LABELS.get(key, key)
 
 
@@ -143,7 +144,13 @@ def analyse(records, choice):
         med_F = summary["H2"]["protocol_F"][r]["median_difference"]
         summary["H2"]["protocol_F"][r]["flip_vs_L"] = bool(np.sign(med_L) != np.sign(med_F) and med_L != 0 and med_F != 0)
         summary["H2"]["protocol_F"][r]["fairness_gap"] = med_L - med_F
-    summary["H2"]["_diffs"] = {"L": diff_L, "F_sa": diff_F["sa"], "F_pt": diff_F["pt"]}
+        # Same metric on both sides (M2), see ANALYSIS_PLAN.md Deviations 6.
+        med_F2 = float(np.median(diff_F_m2[r]))
+        summary["H2"]["protocol_F"][r]["qaoa_better_m2"] = int(np.sum(np.array(diff_F_m2[r]) > 1e-12))
+        summary["H2"]["protocol_F"][r]["rival_better_m2"] = int(np.sum(np.array(diff_F_m2[r]) < -1e-12))
+        summary["H2"]["protocol_F"][r]["flip_vs_L_m2"] = bool(np.sign(med_L) != np.sign(med_F2) and med_L != 0 and med_F2 != 0)
+        summary["H2"]["protocol_F"][r]["fairness_gap_m2"] = med_L - med_F2
+    summary["H2"]["_diffs"] = {"L": diff_L, "F_sa": diff_F_m2["sa"], "F_pt": diff_F_m2["pt"]}
 
     # H3 — metric sensitivity (all solvers except protocol-L default)
     ranked = qaoa_keys + [k for k in classical_keys if k != "l_sa"]
@@ -308,8 +315,8 @@ def figures(summary, cells):
     d = summary["H2"]["_diffs"]
     fig, ax = plt.subplots(figsize=(8, 4.2), dpi=150)
     groups = [("Protocol L\nquality vs untuned SA", d["L"], COLOURS[6]),
-              ("Protocol F\nsuccess vs tuned SA", d["F_sa"], COLOURS[1]),
-              ("Protocol F\nsuccess vs tuned PT", d["F_pt"], COLOURS[2])]
+              ("Protocol F\nquality vs tuned SA", d["F_sa"], COLOURS[1]),
+              ("Protocol F\nquality vs tuned PT", d["F_pt"], COLOURS[2])]
     rng = np.random.default_rng(0)
     for i, (name, vals, col) in enumerate(groups):
         x = i + rng.uniform(-0.18, 0.18, len(vals))

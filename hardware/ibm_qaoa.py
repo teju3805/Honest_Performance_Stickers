@@ -51,6 +51,10 @@ from loader import cut_value, load_catalogue  # noqa: E402
 JOBS = ROOT / "hardware" / "jobs.json"
 RAW = ROOT / "hardware" / "hardware_counts.json"
 OUT = ROOT / "results" / "study" / "hardware_results.json"
+# A --fake run is a rehearsal on a local noisy simulator; it is kept out of
+# results/study so it can never be mistaken for real hardware in the report.
+FAKE_RAW = ROOT / "hardware" / "fake_counts.json"
+FAKE_OUT = ROOT / "hardware" / "fake_results.json"
 SHOTS = 4000
 
 
@@ -145,16 +149,17 @@ def run(args):
         result = job.result()
         counts = [r.data.meas.get_counts() for r in result]
         job_id = job.job_id()
-    RAW.write_text(json.dumps({"backend": name, "job_id": job_id, "shots": SHOTS,
+    raw_path = FAKE_RAW if args.fake else RAW
+    raw_path.write_text(json.dumps({"backend": name, "job_id": job_id, "shots": SHOTS,
                                "transpiled_depth": depths, "two_qubit_gates": two_qubit,
                                "counts": counts}, indent=1))
-    print("saved counts to", RAW)
+    print("saved counts to", raw_path)
 
 
-def analyse(_args):
+def analyse(args):
     graphs = {g.name: g for g in load_catalogue(split="benchmark")}
     jobs = json.loads(JOBS.read_text())
-    raw = json.loads(RAW.read_text())
+    raw = json.loads((FAKE_RAW if args.fake else RAW).read_text())
     rows = []
     for job, counts, depth, cx in zip(jobs, raw["counts"], raw["transpiled_depth"], raw["two_qubit_gates"]):
         g = graphs[job["instance"]]
@@ -175,15 +180,17 @@ def analyse(_args):
                      "share_of_shots_optimal": sum(counts[k] for k in counts if cuts[k] >= job["optimum"] - 1e-9) / shots,
                      "transpiled_depth": depth, "two_qubit_gates": cx})
     summary = {"backend": raw["backend"], "job_id": raw["job_id"], "shots": raw["shots"],
+               "real_hardware": not args.fake,
                "mean_lambda_by_p": {p: float(np.mean([r["effective_lambda"] for r in rows if r["p"] == p]))
                                     for p in sorted({r["p"] for r in rows})},
                "circuits": rows}
-    OUT.write_text(json.dumps(summary, indent=2))
+    out_path = FAKE_OUT if args.fake else OUT
+    out_path.write_text(json.dumps(summary, indent=2))
     for r in rows:
         print(f"{r['instance']} p={r['p']}: ideal {r['ideal_ratio']:.3f}  hardware {r['hardware_ratio']:.3f}  "
               f"random {r['random_ratio']:.3f}  lambda {r['effective_lambda']:.2f}  "
               f"2q gates {r['two_qubit_gates']}  optimum found {r['found_optimum']}")
-    print("wrote", OUT)
+    print("wrote", out_path)
 
 
 def main():
@@ -198,7 +205,9 @@ def main():
     r.add_argument("--fake", action="store_true")
     r.add_argument("--backend", default="least_busy")
     r.set_defaults(func=run)
-    sub.add_parser("analyse").set_defaults(func=analyse)
+    a = sub.add_parser("analyse")
+    a.add_argument("--fake", action="store_true", help="analyse the rehearsal run")
+    a.set_defaults(func=analyse)
     args = parser.parse_args()
     args.func(args)
 

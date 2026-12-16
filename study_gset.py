@@ -90,11 +90,15 @@ def load_sources():
 
 
 def classical(graph, solver, sweeps, seed=1):
+    """PySA uses a dense QUBO, so effort is reduced above 1,000 nodes (recorded)."""
+    reads = 5
+    if graph.n > 1000:
+        sweeps, reads = min(sweeps, 200), 1
     start = time.perf_counter()
     r = run_classical(graph, solver_type=solver, seed=seed, num_sweeps=sweeps,
-                      num_reads=5, num_replicas=8)
+                      num_reads=reads, num_replicas=8)
     return {"best_cut": float(r["best_cut"]), "seconds": time.perf_counter() - start,
-            "sweeps": sweeps}
+            "sweeps": sweeps, "reads": reads, "chains": 8}
 
 
 def main():
