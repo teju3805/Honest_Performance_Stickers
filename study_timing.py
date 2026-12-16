@@ -9,6 +9,7 @@ timing test cannot bias the pre-registered analysis.
 """
 
 import json
+import os
 import platform
 import time
 from pathlib import Path
@@ -20,7 +21,7 @@ from fast_qaoa import MaxCutQAOA, available_engine
 from classical_runner import run_classical
 from baselines import run_baseline
 
-OUT = Path("results/study")
+OUT = Path(os.environ.get("HPS_STUDY_DIR", "results/study"))
 
 
 def best_time(fn, repeats=3):

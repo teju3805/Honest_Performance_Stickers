@@ -1,0 +1,30 @@
+{
+  "title": "Honest Performance Stickers and the HPS-MaxCut-280 dataset",
+  "upload_type": "software",
+  "description": "Fair benchmarking of QAOA against PySA simulated annealing and parallel tempering on Max-Cut, with pre-registered analysis, equal-effort tuning and machine-checkable performance stickers. Includes HPS-MaxCut-280: 280 Max-Cut instances (8-20 nodes, Erdos-Renyi 0.25/0.5/0.75 and 3-regular) with brute-force exact optima and disjoint tuning/benchmark splits.",
+  "creators": [
+    {
+      "name": "Cherukuri, Sai Pavan"
+    },
+    {
+      "name": "Nathaniel, Daphne Grace Backiam"
+    },
+    {
+      "name": "Poojitha, D"
+    },
+    {
+      "name": "Reddy, Gundupalli Tejaswi"
+    },
+    {
+      "name": "P, Saravanan",
+      "affiliation": "Alliance School of Advanced Computing, Alliance University"
+    }
+  ],
+  "keywords": [
+    "QAOA",
+    "Max-Cut",
+    "benchmarking",
+    "HybridQ",
+    "PySA"
+  ]
+}

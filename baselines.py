@@ -80,6 +80,7 @@ def local_search(graph: Graph, restarts: int = 40, seed: int = 0) -> dict:
     weights = _adjacency(graph)
     best_spins, best_cut = None, -np.inf
     flips_total = 0
+    local_optima = []
     for _ in range(restarts):
         spins = rng.choice([-1.0, 1.0], size=graph.n)
         while True:
@@ -91,11 +92,13 @@ def local_search(graph: Graph, restarts: int = 40, seed: int = 0) -> dict:
             spins[i] = -spins[i]
             flips_total += 1
         cut = _cut_of_spins(weights, spins)
+        local_optima.append(cut)
         if cut > best_cut:
             best_cut, best_spins = cut, spins.copy()
     return _finish(graph, "local_search", best_spins, start, {
         "restarts": restarts,
         "flips": flips_total,
+        "mean_cut": float(np.mean(local_optima)),
     })
 
 

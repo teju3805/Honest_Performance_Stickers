@@ -38,24 +38,52 @@ double qaoa_state(int n, int64_t dim,
         for (int k = 0; k < n_levels; k++)
             phase_buf[k] = cexp(-I * g * cut_levels[k]);
 
+        double *sv = (double *)state;
+        const double *ph = (const double *)phase_buf;
         #pragma omp parallel for schedule(static)
-        for (i = 0; i < dim; i++) state[i] *= phase_buf[cut_index[i]];
+        for (i = 0; i < dim; i++) {
+            const double pr = ph[2 * cut_index[i]], pi = ph[2 * cut_index[i] + 1];
+            const double re = sv[2 * i], im = sv[2 * i + 1];
+            sv[2 * i] = re * pr - im * pi;
+            sv[2 * i + 1] = re * pi + im * pr;
+        }
 
         const double c = cos(betas[layer]);
-        const cplx ms = -I * sin(betas[layer]);
+        const double sn = sin(betas[layer]);
+        /* e^{-i beta X}: a' = c a - i s d, d' = -i s a + c d (real arithmetic) */
         const int64_t half = dim >> 1;
 
-        for (int b = 0; b < n; b++) {
+        /* Low qubits: rotate inside cache-sized blocks of 2^LOW amplitudes,
+           so the low bits need one pass over memory instead of LOW passes. */
+        const int low_bits = n < 11 ? n : 11;
+        const int64_t block = (int64_t)1 << low_bits;
+        #pragma omp parallel for schedule(static)
+        for (int64_t base = 0; base < dim; base += block) {
+            double *s = (double *)(state + base);
+            for (int b = 0; b < low_bits; b++) {
+                const int64_t stride = (int64_t)1 << b;
+                for (int64_t i0 = 0; i0 < block; i0 += 2 * stride) {
+                    for (int64_t k = i0; k < i0 + stride; k++) {
+                        double *A = s + 2 * k, *D = s + 2 * (k + stride);
+                        const double ar = A[0], ai = A[1], dr = D[0], di = D[1];
+                        A[0] = c * ar + sn * di;  A[1] = c * ai - sn * dr;
+                        D[0] = c * dr + sn * ai;  D[1] = c * di - sn * ar;
+                    }
+                }
+            }
+        }
+
+        for (int b = low_bits; b < n; b++) {
             const int64_t stride = (int64_t)1 << b;
             const int64_t low = stride - 1;
             #pragma omp parallel for schedule(static)
             for (int64_t j = 0; j < half; j++) {
                 const int64_t i0 = ((j & ~low) << 1) | (j & low);
                 const int64_t i1 = i0 | stride;
-                const cplx a = state[i0];
-                const cplx d = state[i1];
-                state[i0] = c * a + ms * d;
-                state[i1] = ms * a + c * d;
+                double *A = (double *)(state + i0), *D = (double *)(state + i1);
+                const double ar = A[0], ai = A[1], dr = D[0], di = D[1];
+                A[0] = c * ar + sn * di;  A[1] = c * ai - sn * dr;
+                D[0] = c * dr + sn * ai;  D[1] = c * di - sn * ar;
             }
         }
     }

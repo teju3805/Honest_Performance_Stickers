@@ -129,6 +129,19 @@ class MaxCutQAOA:
         self._phase = np.empty(len(self.cut_levels), dtype=np.complex128)
         self.evaluations = 0
 
+    def clone(self, engine: str) -> "MaxCutQAOA":
+        """Same graph and cut table, different engine (used for validation)."""
+        other = object.__new__(MaxCutQAOA)
+        other.__dict__.update({k: v for k, v in self.__dict__.items()
+                               if k not in ("_state", "_phase", "engine", "evaluations")})
+        if engine == "c" and _load_library() is None:
+            raise RuntimeError("C engine requested but the kernel is not built.")
+        other.engine = engine
+        other._state = np.empty(self.dim, dtype=np.complex128)
+        other._phase = np.empty(len(self.cut_levels), dtype=np.complex128)
+        other.evaluations = 0
+        return other
+
     # ----------------------------------------------------------------- core
     def _run(self, gammas, betas) -> float:
         gammas = np.ascontiguousarray(gammas, dtype=np.float64)

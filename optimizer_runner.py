@@ -114,7 +114,9 @@ def run_optimizer(
     backend="hybridq",
     shots=0,
     initial_label=None,
-    optimizer_options=None
+    optimizer_options=None,
+    objective=None,
+    simulator=None
 ):
     """
     Optimize QAOA parameters using COBYLA, Nelder-Mead,
@@ -133,6 +135,9 @@ def run_optimizer(
         optimal cut (p_optimal) is always reported exactly.
     initial_label: name recorded for given initial_parameters
         (for example "interp" or "transfer").
+    objective: optional callable (gammas, betas) -> expected cut that
+        replaces the simulator, e.g. noisy_dm.NoisyQAOA(...).expected_cut.
+        Validation then re-evaluates the objective; no sampling.
     optimizer_options: tunable settings, defaults = pilot values:
         rhobeg (COBYLA, 0.2), simplex_scale (Nelder-Mead initial simplex
         size, None = SciPy default), spsa_a (0.08), spsa_c (0.12),
@@ -179,7 +184,8 @@ def run_optimizer(
     else:
         initial_strategy = initial_label or "given"
 
-    simulator = MaxCutQAOA(graph)
+    if simulator is None or simulator.graph is not graph:
+        simulator = MaxCutQAOA(graph)
 
     initial_parameters = clip_parameters(
         np.asarray(initial_parameters, dtype=float),
@@ -204,7 +210,9 @@ def run_optimizer(
 
         parameters = clip_parameters(parameters, bounds)
 
-        if backend == "fast":
+        if objective is not None:
+            expected_cut = objective(parameters[:p], parameters[p:])
+        elif backend == "fast":
             expected_cut = simulator.expected_cut(
                 parameters[:p], parameters[p:]
             )
@@ -420,7 +428,11 @@ def run_optimizer(
     # independent simulator path.
     validation_start = time.perf_counter()
 
-    if backend == "hybridq" or graph.n <= HYBRIDQ_VALIDATION_MAX_NODES:
+    if objective is not None:
+        validation_expected_cut = objective(best_parameters[:p], best_parameters[p:])
+        validator = "objective-repeat"
+        tolerance = 1e-9
+    elif backend == "hybridq" or graph.n <= HYBRIDQ_VALIDATION_MAX_NODES:
         best_statevector = run_qaoa(
             graph,
             best_parameters[:p],
@@ -436,9 +448,9 @@ def run_optimizer(
     else:
         other_engine = "numpy" if simulator.engine == "c" else "c"
         try:
-            checker = MaxCutQAOA(graph, engine=other_engine)
+            checker = simulator.clone(other_engine)
         except RuntimeError:
-            checker = MaxCutQAOA(graph, engine="numpy")
+            checker = simulator.clone("numpy")
         validation_expected_cut = checker.expected_cut(
             best_parameters[:p], best_parameters[p:]
         )
@@ -456,8 +468,13 @@ def run_optimizer(
 
     analysis = simulator.analyse(
         best_parameters[:p], best_parameters[p:],
-        shots=shots, seed=None if shots <= 0 else int(seed) + 7919
+        shots=0 if objective is not None else shots,
+        seed=None if shots <= 0 else int(seed) + 7919
     )
+    if objective is not None:
+        # noiseless figures would be misleading for a noisy objective
+        analysis.update(expected_ratio=best_value / analysis["optimum"],
+                        p_optimal=None, shots=0)
 
     return {
         "optimizer": optimizer,

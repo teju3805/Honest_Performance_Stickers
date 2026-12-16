@@ -1,0 +1,22 @@
+# Python 3.10 (HybridQ 0.8.2 needs it). Install order matters:
+#   pip install -r requirements.txt
+#   pip install git+https://github.com/nasa/pysa
+#   pip install --no-deps git+https://github.com/nasa/hybridq
+# Set HYBRIDQ_DISABLE_CPP_CORE=1 (the NumPy path is used, as in the report).
+numpy<2
+scipy
+networkx
+pandas
+numba
+cotengra
+opt_einsum
+autoray
+sympy
+more-itertools
+tqdm
+psutil
+dill
+cvxpy
+scikit-learn
+matplotlib
+pytest

@@ -1,0 +1,872 @@
+{
+  "sa": {
+    "chosen": {
+      "candidate": 7,
+      "config": {
+        "sweeps": 1000,
+        "max_temp": 5.0,
+        "min_temp": 0.1,
+        "reads": 5,
+        "chains": 8,
+        "steps": 50
+      },
+      "runs": 56,
+      "success": 1.0,
+      "m2": 0.9989381488148218,
+      "cost": 0.14799919558929275
+    },
+    "candidates": [
+      {
+        "candidate": 0,
+        "config": {
+          "sweeps": 10,
+          "max_temp": 2.0,
+          "min_temp": 0.1,
+          "reads": 5,
+          "chains": 8,
+          "steps": 10
+        },
+        "runs": 56,
+        "success": 1.0,
+        "m2": 0.9849593639627171,
+        "cost": 0.013755404982120467
+      },
+      {
+        "candidate": 1,
+        "config": {
+          "sweeps": 10,
+          "max_temp": 5.0,
+          "min_temp": 0.1,
+          "reads": 5,
+          "chains": 8,
+          "steps": 10
+        },
+        "runs": 56,
+        "success": 1.0,
+        "m2": 0.9821059368199043,
+        "cost": 0.013867747464301163
+      },
+      {
+        "candidate": 2,
+        "config": {
+          "sweeps": 50,
+          "max_temp": 2.0,
+          "min_temp": 0.1,
+          "reads": 5,
+          "chains": 8,
+          "steps": 50
+        },
+        "runs": 56,
+        "success": 1.0,
+        "m2": 0.9941158003907223,
+        "cost": 0.04594019017856762
+      },
+      {
+        "candidate": 3,
+        "config": {
+          "sweeps": 50,
+          "max_temp": 5.0,
+          "min_temp": 0.1,
+          "reads": 5,
+          "chains": 8,
+          "steps": 50
+        },
+        "runs": 56,
+        "success": 1.0,
+        "m2": 0.992989656823912,
+        "cost": 0.04656065685714493
+      },
+      {
+        "candidate": 4,
+        "config": {
+          "sweeps": 200,
+          "max_temp": 2.0,
+          "min_temp": 0.1,
+          "reads": 5,
+          "chains": 8,
+          "steps": 50
+        },
+        "runs": 56,
+        "success": 1.0,
+        "m2": 0.9974178547959968,
+        "cost": 0.06239852932142144
+      },
+      {
+        "candidate": 5,
+        "config": {
+          "sweeps": 200,
+          "max_temp": 5.0,
+          "min_temp": 0.1,
+          "reads": 5,
+          "chains": 8,
+          "steps": 50
+        },
+        "runs": 56,
+        "success": 1.0,
+        "m2": 0.9970174218931734,
+        "cost": 0.06190050883930504
+      },
+      {
+        "candidate": 6,
+        "config": {
+          "sweeps": 1000,
+          "max_temp": 2.0,
+          "min_temp": 0.1,
+          "reads": 5,
+          "chains": 8,
+          "steps": 50
+        },
+        "runs": 56,
+        "success": 1.0,
+        "m2": 0.9987489783318898,
+        "cost": 0.14899318792857588
+      },
+      {
+        "candidate": 7,
+        "config": {
+          "sweeps": 1000,
+          "max_temp": 5.0,
+          "min_temp": 0.1,
+          "reads": 5,
+          "chains": 8,
+          "steps": 50
+        },
+        "runs": 56,
+        "success": 1.0,
+        "m2": 0.9989381488148218,
+        "cost": 0.14799919558929275
+      }
+    ]
+  },
+  "pt": {
+    "chosen": {
+      "candidate": 6,
+      "config": {
+        "sweeps": 1000,
+        "max_temp": 2.0,
+        "min_temp": 0.1,
+        "reads": 5,
+        "chains": 8
+      },
+      "runs": 56,
+      "success": 1.0,
+      "m2": 0.9315285235726976,
+      "cost": 0.11083099014283603
+    },
+    "candidates": [
+      {
+        "candidate": 0,
+        "config": {
+          "sweeps": 10,
+          "max_temp": 2.0,
+          "min_temp": 0.1,
+          "reads": 5,
+          "chains": 8
+        },
+        "runs": 56,
+        "success": 1.0,
+        "m2": 0.9249439726594114,
+        "cost": 0.006951306589282272
+      },
+      {
+        "candidate": 1,
+        "config": {
+          "sweeps": 10,
+          "max_temp": 5.0,
+          "min_temp": 0.1,
+          "reads": 5,
+          "chains": 8
+        },
+        "runs": 56,
+        "success": 1.0,
+        "m2": 0.8887461112633737,
+        "cost": 0.006763188428562573
+      },
+      {
+        "candidate": 2,
+        "config": {
+          "sweeps": 50,
+          "max_temp": 2.0,
+          "min_temp": 0.1,
+          "reads": 5,
+          "chains": 8
+        },
+        "runs": 56,
+        "success": 1.0,
+        "m2": 0.9285705882764141,
+        "cost": 0.011418358982120529
+      },
+      {
+        "candidate": 3,
+        "config": {
+          "sweeps": 50,
+          "max_temp": 5.0,
+          "min_temp": 0.1,
+          "reads": 5,
+          "chains": 8
+        },
+        "runs": 56,
+        "success": 1.0,
+        "m2": 0.8900719058885633,
+        "cost": 0.010882657892874395
+      },
+      {
+        "candidate": 4,
+        "config": {
+          "sweeps": 200,
+          "max_temp": 2.0,
+          "min_temp": 0.1,
+          "reads": 5,
+          "chains": 8
+        },
+        "runs": 56,
+        "success": 1.0,
+        "m2": 0.9289158082725493,
+        "cost": 0.026923929714265733
+      },
+      {
+        "candidate": 5,
+        "config": {
+          "sweeps": 200,
+          "max_temp": 5.0,
+          "min_temp": 0.1,
+          "reads": 5,
+          "chains": 8
+        },
+        "runs": 56,
+        "success": 1.0,
+        "m2": 0.8893994539108098,
+        "cost": 0.02776637132144596
+      },
+      {
+        "candidate": 6,
+        "config": {
+          "sweeps": 1000,
+          "max_temp": 2.0,
+          "min_temp": 0.1,
+          "reads": 5,
+          "chains": 8
+        },
+        "runs": 56,
+        "success": 1.0,
+        "m2": 0.9315285235726976,
+        "cost": 0.11083099014283603
+      },
+      {
+        "candidate": 7,
+        "config": {
+          "sweeps": 1000,
+          "max_temp": 5.0,
+          "min_temp": 0.1,
+          "reads": 5,
+          "chains": 8
+        },
+        "runs": 56,
+        "success": 1.0,
+        "m2": 0.8860576720135219,
+        "cost": 0.11158465230358315
+      }
+    ]
+  },
+  "qaoa_COBYLA": {
+    "chosen": {
+      "candidate": 5,
+      "config": {
+        "optimizer": "COBYLA",
+        "p": 2,
+        "start": "heuristic",
+        "options": {
+          "rhobeg": 0.1
+        },
+        "budget": 100
+      },
+      "runs": 56,
+      "success": 0.625,
+      "m2": 0.8789126264600335,
+      "cost": 71.71428571428571
+    },
+    "candidates": [
+      {
+        "candidate": 0,
+        "config": {
+          "optimizer": "COBYLA",
+          "p": 2,
+          "start": "random",
+          "options": {
+            "rhobeg": 0.05
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.39285714285714285,
+        "m2": 0.8022392364534269,
+        "cost": 68.07142857142857
+      },
+      {
+        "candidate": 1,
+        "config": {
+          "optimizer": "COBYLA",
+          "p": 2,
+          "start": "random",
+          "options": {
+            "rhobeg": 0.1
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.39285714285714285,
+        "m2": 0.7982637930838787,
+        "cost": 65.73214285714286
+      },
+      {
+        "candidate": 2,
+        "config": {
+          "optimizer": "COBYLA",
+          "p": 2,
+          "start": "random",
+          "options": {
+            "rhobeg": 0.2
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.39285714285714285,
+        "m2": 0.7987965911648526,
+        "cost": 68.92857142857143
+      },
+      {
+        "candidate": 3,
+        "config": {
+          "optimizer": "COBYLA",
+          "p": 2,
+          "start": "random",
+          "options": {
+            "rhobeg": 0.5
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.3392857142857143,
+        "m2": 0.7944770048230702,
+        "cost": 58.44642857142857
+      },
+      {
+        "candidate": 4,
+        "config": {
+          "optimizer": "COBYLA",
+          "p": 2,
+          "start": "heuristic",
+          "options": {
+            "rhobeg": 0.05
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.625,
+        "m2": 0.8789085257625581,
+        "cost": 74.57142857142857
+      },
+      {
+        "candidate": 5,
+        "config": {
+          "optimizer": "COBYLA",
+          "p": 2,
+          "start": "heuristic",
+          "options": {
+            "rhobeg": 0.1
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.625,
+        "m2": 0.8789126264600335,
+        "cost": 71.71428571428571
+      },
+      {
+        "candidate": 6,
+        "config": {
+          "optimizer": "COBYLA",
+          "p": 2,
+          "start": "heuristic",
+          "options": {
+            "rhobeg": 0.2
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.6071428571428571,
+        "m2": 0.8787030384349596,
+        "cost": 74.07142857142857
+      },
+      {
+        "candidate": 7,
+        "config": {
+          "optimizer": "COBYLA",
+          "p": 2,
+          "start": "heuristic",
+          "options": {
+            "rhobeg": 0.5
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.625,
+        "m2": 0.8730757700446378,
+        "cost": 86.85714285714286
+      }
+    ]
+  },
+  "qaoa_NELDER-MEAD": {
+    "chosen": {
+      "candidate": 6,
+      "config": {
+        "optimizer": "NELDER-MEAD",
+        "p": 2,
+        "start": "heuristic",
+        "options": {
+          "simplex_scale": 0.2
+        },
+        "budget": 100
+      },
+      "runs": 56,
+      "success": 0.6071428571428571,
+      "m2": 0.8789129349365081,
+      "cost": 137.42857142857142
+    },
+    "candidates": [
+      {
+        "candidate": 0,
+        "config": {
+          "optimizer": "NELDER-MEAD",
+          "p": 2,
+          "start": "random",
+          "options": {
+            "simplex_scale": null
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.42857142857142855,
+        "m2": 0.808234140457844,
+        "cost": 98.35714285714286
+      },
+      {
+        "candidate": 1,
+        "config": {
+          "optimizer": "NELDER-MEAD",
+          "p": 2,
+          "start": "random",
+          "options": {
+            "simplex_scale": 0.05
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.35714285714285715,
+        "m2": 0.7941407000410486,
+        "cost": 97.01785714285714
+      },
+      {
+        "candidate": 2,
+        "config": {
+          "optimizer": "NELDER-MEAD",
+          "p": 2,
+          "start": "random",
+          "options": {
+            "simplex_scale": 0.2
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.4107142857142857,
+        "m2": 0.8027809203229462,
+        "cost": 99.44642857142857
+      },
+      {
+        "candidate": 3,
+        "config": {
+          "optimizer": "NELDER-MEAD",
+          "p": 2,
+          "start": "random",
+          "options": {
+            "simplex_scale": 0.5
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.375,
+        "m2": 0.7951805827885828,
+        "cost": 99.73214285714286
+      },
+      {
+        "candidate": 4,
+        "config": {
+          "optimizer": "NELDER-MEAD",
+          "p": 2,
+          "start": "heuristic",
+          "options": {
+            "simplex_scale": null
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.6071428571428571,
+        "m2": 0.8788190294705246,
+        "cost": 139.42857142857142
+      },
+      {
+        "candidate": 5,
+        "config": {
+          "optimizer": "NELDER-MEAD",
+          "p": 2,
+          "start": "heuristic",
+          "options": {
+            "simplex_scale": 0.05
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.6071428571428571,
+        "m2": 0.8788953791983897,
+        "cost": 139.25
+      },
+      {
+        "candidate": 6,
+        "config": {
+          "optimizer": "NELDER-MEAD",
+          "p": 2,
+          "start": "heuristic",
+          "options": {
+            "simplex_scale": 0.2
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.6071428571428571,
+        "m2": 0.8789129349365081,
+        "cost": 137.42857142857142
+      },
+      {
+        "candidate": 7,
+        "config": {
+          "optimizer": "NELDER-MEAD",
+          "p": 2,
+          "start": "heuristic",
+          "options": {
+            "simplex_scale": 0.5
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.6071428571428571,
+        "m2": 0.8732614142774882,
+        "cost": 141.32142857142858
+      }
+    ]
+  },
+  "qaoa_SPSA": {
+    "chosen": {
+      "candidate": 4,
+      "config": {
+        "optimizer": "SPSA",
+        "p": 2,
+        "start": "heuristic",
+        "options": {
+          "spsa_a": 0.08,
+          "spsa_c": 0.12
+        },
+        "budget": 100
+      },
+      "runs": 56,
+      "success": 0.5714285714285714,
+      "m2": 0.850107803114937,
+      "cost": 200.0
+    },
+    "candidates": [
+      {
+        "candidate": 0,
+        "config": {
+          "optimizer": "SPSA",
+          "p": 2,
+          "start": "random",
+          "options": {
+            "spsa_a": 0.08,
+            "spsa_c": 0.12
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.375,
+        "m2": 0.7794460495185184,
+        "cost": 100.0
+      },
+      {
+        "candidate": 1,
+        "config": {
+          "optimizer": "SPSA",
+          "p": 2,
+          "start": "random",
+          "options": {
+            "spsa_a": 0.2,
+            "spsa_c": 0.1
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.3392857142857143,
+        "m2": 0.7772881369333842,
+        "cost": 100.0
+      },
+      {
+        "candidate": 2,
+        "config": {
+          "optimizer": "SPSA",
+          "p": 2,
+          "start": "random",
+          "options": {
+            "spsa_a": 0.4,
+            "spsa_c": 0.15
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.2857142857142857,
+        "m2": 0.7617139802562255,
+        "cost": 100.0
+      },
+      {
+        "candidate": 3,
+        "config": {
+          "optimizer": "SPSA",
+          "p": 2,
+          "start": "random",
+          "options": {
+            "spsa_a": 0.8,
+            "spsa_c": 0.2
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.30357142857142855,
+        "m2": 0.7728442940965196,
+        "cost": 100.0
+      },
+      {
+        "candidate": 4,
+        "config": {
+          "optimizer": "SPSA",
+          "p": 2,
+          "start": "heuristic",
+          "options": {
+            "spsa_a": 0.08,
+            "spsa_c": 0.12
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.5714285714285714,
+        "m2": 0.850107803114937,
+        "cost": 200.0
+      },
+      {
+        "candidate": 5,
+        "config": {
+          "optimizer": "SPSA",
+          "p": 2,
+          "start": "heuristic",
+          "options": {
+            "spsa_a": 0.2,
+            "spsa_c": 0.1
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.5,
+        "m2": 0.8283417673289009,
+        "cost": 200.0
+      },
+      {
+        "candidate": 6,
+        "config": {
+          "optimizer": "SPSA",
+          "p": 2,
+          "start": "heuristic",
+          "options": {
+            "spsa_a": 0.4,
+            "spsa_c": 0.15
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.44642857142857145,
+        "m2": 0.8086529476253963,
+        "cost": 200.0
+      },
+      {
+        "candidate": 7,
+        "config": {
+          "optimizer": "SPSA",
+          "p": 2,
+          "start": "heuristic",
+          "options": {
+            "spsa_a": 0.8,
+            "spsa_c": 0.2
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.48214285714285715,
+        "m2": 0.8020322975745547,
+        "cost": 200.0
+      }
+    ]
+  },
+  "qaoa_ADAM": {
+    "chosen": {
+      "candidate": 6,
+      "config": {
+        "optimizer": "ADAM",
+        "p": 2,
+        "start": "heuristic",
+        "options": {
+          "adam_lr": 0.05
+        },
+        "budget": 100
+      },
+      "runs": 56,
+      "success": 0.6785714285714286,
+      "m2": 0.8744189701209698,
+      "cost": 194.0
+    },
+    "candidates": [
+      {
+        "candidate": 0,
+        "config": {
+          "optimizer": "ADAM",
+          "p": 2,
+          "start": "random",
+          "options": {
+            "adam_lr": 0.01
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.25,
+        "m2": 0.7098844545050996,
+        "cost": 99.0
+      },
+      {
+        "candidate": 1,
+        "config": {
+          "optimizer": "ADAM",
+          "p": 2,
+          "start": "random",
+          "options": {
+            "adam_lr": 0.025
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.3392857142857143,
+        "m2": 0.7566402903364681,
+        "cost": 99.0
+      },
+      {
+        "candidate": 2,
+        "config": {
+          "optimizer": "ADAM",
+          "p": 2,
+          "start": "random",
+          "options": {
+            "adam_lr": 0.05
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.39285714285714285,
+        "m2": 0.7767223207040114,
+        "cost": 99.0
+      },
+      {
+        "candidate": 3,
+        "config": {
+          "optimizer": "ADAM",
+          "p": 2,
+          "start": "random",
+          "options": {
+            "adam_lr": 0.1
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.375,
+        "m2": 0.7768102773516432,
+        "cost": 99.0
+      },
+      {
+        "candidate": 4,
+        "config": {
+          "optimizer": "ADAM",
+          "p": 2,
+          "start": "heuristic",
+          "options": {
+            "adam_lr": 0.01
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.6428571428571429,
+        "m2": 0.8596773000315514,
+        "cost": 194.0
+      },
+      {
+        "candidate": 5,
+        "config": {
+          "optimizer": "ADAM",
+          "p": 2,
+          "start": "heuristic",
+          "options": {
+            "adam_lr": 0.025
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.6607142857142857,
+        "m2": 0.8696837600668123,
+        "cost": 194.0
+      },
+      {
+        "candidate": 6,
+        "config": {
+          "optimizer": "ADAM",
+          "p": 2,
+          "start": "heuristic",
+          "options": {
+            "adam_lr": 0.05
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.6785714285714286,
+        "m2": 0.8744189701209698,
+        "cost": 194.0
+      },
+      {
+        "candidate": 7,
+        "config": {
+          "optimizer": "ADAM",
+          "p": 2,
+          "start": "heuristic",
+          "options": {
+            "adam_lr": 0.1
+          },
+          "budget": 100
+        },
+        "runs": 56,
+        "success": 0.6428571428571429,
+        "m2": 0.8748007343965691,
+        "cost": 194.0
+      }
+    ]
+  }
+}

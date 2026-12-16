@@ -32,7 +32,8 @@ def wilson_interval(successes: int, runs: int, z: float = Z95) -> tuple[float, f
     denom = 1 + z * z / runs
     centre = (p + z * z / (2 * runs)) / denom
     half = z * math.sqrt(p * (1 - p) / runs + z * z / (4 * runs * runs)) / denom
-    return max(0.0, centre - half), min(1.0, centre + half)
+    # clamp so floating-point rounding never puts p outside its own interval
+    return max(0.0, min(p, centre - half)), min(1.0, max(p, centre + half))
 
 
 def r99(p: float) -> float:

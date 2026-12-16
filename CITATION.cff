@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this software or the HPS-MaxCut-280 dataset, please cite it as below."
+title: "Honest Performance Stickers: Benchmarking QAOA Against Classical Optimizers Using NASA QuAIL Tools"
+type: software
+authors:
+  - family-names: Cherukuri
+    given-names: Sai Pavan
+  - family-names: Nathaniel
+    given-names: Daphne Grace Backiam
+  - family-names: Poojitha
+    given-names: D
+  - family-names: Reddy
+    given-names: Gundupalli Tejaswi
+  - family-names: P
+    given-names: Saravanan
+    affiliation: "Alliance School of Advanced Computing, Alliance University"
+repository-code: "https://github.com/teju3805/Honest_Performance_Stickers"
+keywords: [QAOA, Max-Cut, benchmarking, simulated annealing, parallel tempering, HybridQ, PySA]
