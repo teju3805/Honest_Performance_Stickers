@@ -162,12 +162,38 @@ def fit():
     print("wrote", MODEL, REPORT)
 
 
+_BUNDLE = None
+
+
+def _retrain_bundle():
+    """Refit the deployed models from the committed training labels (same
+    settings and seed as fit()). Used when the saved pickle was written by
+    other NumPy/scikit-learn versions and cannot be loaded here."""
+    from sklearn.ensemble import GradientBoostingRegressor
+    optimizer, _ = chosen_optimizer()
+    train_y = _targets([json.loads(l) for l in LABELS.read_text().splitlines() if l.strip()], optimizer)
+    feats = {g.name: features(g) for g in load_catalogue()}
+    models = {}
+    for p in (1, 2, 3):
+        tr = sorted(k for k in train_y if k[1] == p)
+        Xtr = np.array([[feats[i][f] for f in FEATURES] for i, _ in tr])
+        ytr = np.array([train_y[k] for k in tr])
+        models[p] = GradientBoostingRegressor(random_state=0, n_estimators=300, max_depth=3,
+                                              learning_rate=0.05, subsample=0.8).fit(Xtr, ytr)
+    return {"optimizer": optimizer, "features": FEATURES, "models": models}
+
+
 def predict_graph(graph) -> dict:
-    if not MODEL.exists():
-        raise SystemExit("No model yet: run study_predict.py labels and fit.")
-    bundle = pickle.loads(MODEL.read_bytes())
-    x = np.array([[features(graph)[f] for f in bundle["features"]]])
-    return {p: float(m.predict(x)[0]) for p, m in bundle["models"].items()}
+    global _BUNDLE
+    if _BUNDLE is None:
+        if not MODEL.exists() and not LABELS.exists():
+            raise SystemExit("No model yet: run study_predict.py labels and fit.")
+        try:
+            _BUNDLE = pickle.loads(MODEL.read_bytes())
+        except Exception:  # pickle from other library versions
+            _BUNDLE = _retrain_bundle()
+    x = np.array([[features(graph)[f] for f in _BUNDLE["features"]]])
+    return {p: float(m.predict(x)[0]) for p, m in _BUNDLE["models"].items()}
 
 
 def main():

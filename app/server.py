@@ -228,8 +228,11 @@ class Handler(SimpleHTTPRequestHandler):
         super().__init__(*a, directory=str(WEB), **k)
 
     def log_message(self, fmt, *args):
-        if "/api/jobs/" not in (args[0] if args else ""):
-            sys.stderr.write("  %s\n" % (fmt % args))
+        # quiet: skip job polling and missing-file noise, keep real errors visible
+        first = str(args[0]) if args else ""
+        if "/api/jobs/" in first or (args and str(args[0]).startswith("404")) or "code 404" in (fmt % args):
+            return
+        sys.stderr.write("  %s\n" % (fmt % args))
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
@@ -299,7 +302,10 @@ class Handler(SimpleHTTPRequestHandler):
             if self.path == "/api/predict":
                 g = make_graph(json.loads(self._body()))
                 from study_predict import predict_graph
-                return self._json({"prediction": predict_graph(g)})
+                try:
+                    return self._json({"prediction": predict_graph(g)})
+                except Exception as e:  # optional feature: never fail loudly
+                    return self._json({"prediction": None, "note": f"prediction unavailable: {e}"})
             return self._json({"error": "not found"}, 404)
         except Exception as e:
             traceback.print_exc()
