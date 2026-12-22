@@ -7,6 +7,7 @@ import { hbars, convergence, distribution, esc } from "./charts.js";
 import { stickerSVG, svgToPng } from "./stickersvg.js";
 import { makeZip } from "./zip.js";
 import { initPlay, openPlay, closePlay, confetti } from "./play.js";
+import { initHome, openHome, closeHome } from "./home.js";
 import { reportHTML, verdictText } from "./report.js";
 
 const $ = (id) => document.getElementById(id);
@@ -18,7 +19,7 @@ const store = {
 };
 
 const STEPS = ["graph", "solvers", "run", "stickers", "export"];
-const PAGES = ["play", "history", "study", "check", "help"];
+const PAGES = ["home", "play", "history", "study", "check", "help"];
 const SOLVERS = {
   sa: { label: "Simulated annealing", sub: "Flips one node at a time while cooling from hot to cold", cfg: "1,000 sweeps · 5 runs × 8 chains · T 5 → 0.1", color: "#007aff" },
   pt: { label: "Parallel tempering", sub: "8 copies at different temperatures that swap places", cfg: "1,000 sweeps · 5 × 8 replicas · T 0.1–2", color: "#5856d6" },
@@ -26,6 +27,9 @@ const SOLVERS = {
   local_search: { label: "Local search", sub: "Keeps flipping the best node until nothing improves", cfg: "40 random starts", color: "#c93400" },
   random: { label: "Random cut", sub: "40 coin-flip splits: the floor every method should beat", cfg: "40 samples", color: "#8e8e93" },
 };
+const ICON = {
+  sa: '<path d="M4 6c5 0 5 22 12 22s7-6 12-6"/><circle cx="16" cy="28" r="2.500"/>', pt: '<path d="M4 9h18l-4-4M28 23H10l4 4"/><path d="M4 16h24"/>',
+  gw: '<circle cx="16" cy="16" r="11"/><path d="M3 22L29 10"/>', local_search: '<path d="M3 27l8-12 5 6 7-14 6 20"/><path d="M23 7V2h5"/>', random: '<rect x="5" y="5" width="22" height="22" rx="5"/><path d="M11 11h.1M21 11h.1M16 16h.1M11 21h.1M21 21h.1"/>' };
 const QCOLORS = ["#ff9500", "#af52de", "#ff2d55", "#a2845e", "#30b0c7", "#34c759"];
 const OPT = { COBYLA: "COBYLA", "NELDER-MEAD": "Nelder–Mead", SPSA: "SPSA", ADAM: "Adam" };
 const FAM = { er25: "Sparse random", er50: "Random", er75: "Dense random", reg3: "3-regular", cycle: "Cycle", grid: "Grid", complete: "Complete", custom: "Drawn by hand", uploaded: "From a file", pm1: "±1 weighted", er: "Random" };
@@ -49,7 +53,7 @@ function boot() {
   });
   Object.assign(state, pick(store.get("hps-prefs-v1", {}), ["classical", "qaoa", "runs", "seed"]));
   $("runs").value = state.runs; $("seed").value = state.seed;
-  bindWizard(); bindGraph(); bindSolvers(); bindRun(); bindStickers(); bindExport(); bindHistory(); bindStudy(); bindCheck(); renderHelp(); initPlay(() => state.graph);
+  bindWizard(); bindGraph(); bindSolvers(); bindRun(); bindStickers(); bindExport(); bindHistory(); bindStudy(); bindCheck(); renderHelp(); initPlay(() => state.graph); initHome();
   addEventListener("hashchange", route);
 
   fetch("data/dataset.json").then((r) => r.json()).then((d) => {
@@ -89,7 +93,7 @@ function blocker(step) {
   return "";
 }
 function route() {
-  const h = (location.hash || "#graph").slice(1);
+  const h = (location.hash || "#home").slice(1);
   if (PAGES.includes(h)) { showPage(h); return; }
   let step = STEPS.includes(h) ? h : "graph";
   if (blocker(step)) step = lastOpen(step);
@@ -100,6 +104,7 @@ function showPage(p) {
   state.page = p;
   document.querySelectorAll("[data-page]").forEach((s) => { s.hidden = s.dataset.page !== p; });
   document.querySelectorAll(".nav a").forEach((a) => { if (a.dataset.nav === p) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  if (p === "home") openHome(); else closeHome();
   if (p === "play") openPlay(); else closePlay();
   if (p === "history") renderHistory();
   if (p === "study") loadStudy();
@@ -151,9 +156,10 @@ function bindWizard() {
 // ================================================================ step 1: graph
 function bindGraph() {
   document.querySelectorAll("#srcseg button").forEach((b) => b.addEventListener("click", () => setSrc(b.dataset.src)));
+  $("gprev").addEventListener("click", (e) => { const i = [...$("gprev").querySelectorAll("circle")].indexOf(e.target); if (i < 0) return; state.tryBits[i] ^= 1; drawPreview(); if (state.optimum && E.cutValue(state.graph, state.tryBits) >= state.optimum.optimum - 1e-9) confetti(); });
   ["ds-q", "ds-split", "ds-fam", "ds-n"].forEach((id) => $(id).addEventListener("input", renderDataset));
-  $("ds-table").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-name]"); if (tr) loadDataset(state.dataset.find((g) => g.name === tr.dataset.name)); });
-  $("ds-table").addEventListener("dblclick", (e) => { if (e.target.closest("tr[data-name]") && !blocker("solvers")) location.hash = "#solvers"; });
+  $("ds-table").addEventListener("click", (e) => { const tr = e.target.closest("[data-name]"); if (tr) loadDataset(state.dataset.find((g) => g.name === tr.dataset.name)); });
+  $("ds-table").addEventListener("dblclick", (e) => { if (e.target.closest("[data-name]") && !blocker("solvers")) location.hash = "#solvers"; });
   $("gen-form").addEventListener("submit", (e) => {
     e.preventDefault();
     const n = Math.max(3, Math.min(40, Number($("gen-n").value) || 12));
@@ -193,7 +199,9 @@ function renderDataset() {
   if (!state.dataset) return;
   const q = $("ds-q").value.trim().toLowerCase(), sp = $("ds-split").value, fam = $("ds-fam").value, n = $("ds-n").value;
   const list = state.dataset.filter((g) => (!sp || g.split === sp) && (!fam || g.family === fam) && (!n || g.n === Number(n)) && (!q || g.name.toLowerCase().includes(q)));
-  $("ds-table").tBodies[0].innerHTML = list.map((g) => `<tr class="click" data-name="${esc(g.name)}" aria-selected="${state.graph?.name === g.name}"><td>${esc(g.name)}</td><td class="r">${g.n}</td><td class="r">${g.edges.length}</td><td class="mute">${esc(FAM[g.family] || g.family)}</td><td class="r">${+g.optimum}</td></tr>`).join("") || `<tr><td colspan="5" class="mute">No graphs match.</td></tr>`;
+  const box = $("ds-table"), key = list.map((g) => g.name).join();
+  if (box.dataset.key !== key) { box.dataset.key = key; box.innerHTML = list.map((g) => `<button type="button" data-name="${esc(g.name)}" title="${esc(g.name)}">${thumb(g)}<b>${g.n} circles, ${g.edges.length} lines</b><span>${esc(FAM[g.family] || g.family)} · ${esc(g.name.split("_").pop())}</span></button>`).join("") || `<p class="mute">No graphs match.</p>`; }
+  box.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.name === state.graph?.name));
   $("ds-count").textContent = `${list.length} graph${list.length === 1 ? "" : "s"} · double-click one to continue`;
 }
 function graphChanged(g) {
@@ -203,11 +211,26 @@ function graphChanged(g) {
   renderDataset(); updateFacts(); drawPreview(); renderFooter(); renderStepper();
   clearTimeout(graphChanged.t);
   graphChanged.t = setTimeout(() => {
-    if (g.n && g.n <= E.LIMITS.exact && state.graph === g) { state.optimum = E.exactOptimum(g); updateFacts(); }
+    if (g.n && g.n <= E.LIMITS.exact && state.graph === g) { state.optimum = E.exactOptimum(g); updateFacts(); drawPreview(); }
     updatePrediction();
   }, 120);
 }
-function drawPreview() { if (state.graph) drawMini($("gprev"), state.graph, state.pos, null); }
+const FCOL = { er25: "#0a84ff", er50: "#ff9f0a", er75: "#e8452c", reg3: "#1a9e5c" };
+const thumbs = new Map();
+function thumb(d) {
+  if (!thumbs.has(d.name)) {
+    const P = layout(d).map(([x, y]) => [x * 150, y * 104]);
+    thumbs.set(d.name, `<svg viewBox="0 0 150 104" aria-hidden="true">${d.edges.map(([u, v]) => `<path d="M${P[u].map((z) => z.toFixed(1))}L${P[v].map((z) => z.toFixed(1))}"/>`).join("")}${P.map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="${FCOL[d.family] || "#5e5ce6"}"/>`).join("")}</svg>`);
+  }
+  return thumbs.get(d.name);
+}
+function drawPreview() {
+  const g = state.graph; if (!g) return;
+  if (state.tryFor !== g) { state.tryFor = g; state.tryBits = new Array(g.n).fill(0); }
+  drawMini($("gprev"), g, state.pos, state.tryBits);
+  const c = E.cutValue(g, state.tryBits), o = state.optimum?.optimum;
+  $("trycut").innerHTML = !g.edges.length || g.n > 60 ? "" : !state.tryBits.includes(1) ? "Click the circles: try to split it yourself" : `Your split: <b>${+c.toFixed(3)}</b>${o != null ? ` of ${+o.toFixed(3)}${c >= o - 1e-9 ? " — best possible!" : ""}` : ""}`;
+}
 function updateFacts() {
   const g = state.graph; if (!g) return;
   const f = E.features(g);
@@ -243,7 +266,7 @@ function bindSolvers() {
 const optimizers = () => (state.info.mode === "laptop" ? ["COBYLA", "NELDER-MEAD", "SPSA", "ADAM"] : ["NELDER-MEAD", "SPSA", "ADAM"]);
 const defOpt = () => (state.info.mode === "laptop" ? "COBYLA" : "ADAM");
 function renderSolvers() {
-  $("classical").innerHTML = Object.entries(SOLVERS).map(([k, m]) => `<label class="srow"><input type="checkbox" data-solver="${k}" ${state.classical[k] ? "checked" : ""}><span><b><span class="dot" style="background:${m.color}"></span>${m.label}</b><small>${m.sub}</small></span><span class="cfg">${m.cfg}</span></label>`).join("");
+  $("classical").innerHTML = Object.entries(SOLVERS).map(([k, m]) => `<label class="racer" style="--c:${m.color}" title="${m.cfg}"><input type="checkbox" data-solver="${k}" ${state.classical[k] ? "checked" : ""}><svg viewBox="0 0 32 32" aria-hidden="true">${ICON[k]}</svg><b>${m.label}</b><small>${m.sub}</small></label>`).join("");
   $("classical").querySelectorAll("input").forEach((i) => i.addEventListener("change", () => { state.classical[i.dataset.solver] = i.checked; savePrefs(); renderSummary(); renderFooter(); }));
   const L = state.info.limits || E.LIMITS, n = state.graph?.n || 0;
   $("qlist").innerHTML = state.qaoa.map((q, i) => {
@@ -335,11 +358,19 @@ function renderGuess() {
 }
 function drawRunRows() {
   renderGuess();
-  $("runrows").innerHTML = state.runRows.map((r) => {
-    const s = r.result?.sticker;
-    const st = r.status === "running" ? `<span class="spin"></span>${esc(r.note || "Running")}` : r.status === "done" ? "Done" : r.status === "stopped" ? "Stopped" : "Waiting";
-    return `<tr><td>${esc(r.entry.label)}</td><td>${st}</td><td class="r">${s ? `${s.success.successes}/${s.runs}` : ""}</td><td>${s ? `<span class="lane"><i style="width:${100 * (s.quality.per_sample_ratio ?? 0)}%"></i></span>${f3(s.quality.per_sample_ratio)}` : `<span class="lane"></span>`}</td><td>${s ? `<span class="gb" style="background:${S.GRADE_COLOURS[s.grade]}">${s.grade}</span>` : ""}</td></tr>`;
-  }).join("");
+  const box = $("runrows"), key = state.runRows.map((r) => r.entry.label).join("|");
+  if (box.dataset.key !== key || state.runRows.every((r) => !r.result && r.status === "waiting")) {
+    box.dataset.key = key; let q = 0;
+    box.innerHTML = state.runRows.map((r) => `<div class="lane2" style="--c:${r.entry.solver === "qaoa" ? QCOLORS[q++ % QCOLORS.length] : SOLVERS[r.entry.solver].color}"><b>${esc(r.entry.label)}</b><div class="track"><i></i><em></em></div><span class="st"></span></div>`).join("");
+    void box.offsetWidth;
+  }
+  const lead = state.runRows.some((r) => r.result) ? bestQ() : [];
+  state.runRows.forEach((r, i) => {
+    const el = box.children[i], s = r.result?.sticker, q = s?.quality.per_sample_ratio ?? 0;
+    el.className = `lane2 ${r.status}${s && lead.includes(r.entry.label) ? " ahead" : ""}`;
+    el.querySelector("em").style.left = el.querySelector("i").style.width = `${100 * q}%`;
+    el.querySelector(".st").innerHTML = s ? `<strong>${f3(q)}</strong> <span class="gb" style="background:${S.GRADE_COLOURS[s.grade]}">${s.grade}</span> ${s.success.successes}/${s.runs} found it` : r.status === "running" ? esc(r.note || "running") : r.status === "stopped" ? "stopped" : "ready";
+  });
 }
 function startRun() {
   const g = state.graph, es = entries();
@@ -419,6 +450,7 @@ function renderStickers() {
 <td class="r">${f3(s.quality.per_sample_ratio)}</td><td class="r">${f3(s.quality.best_of_40_ratio)}</td><td class="r">${esc(S.fmtSecs(s.cost.seconds_per_run))}</td></tr>`;
   }).join("");
   renderDetail();
+  if (state.revealed !== run.id) { state.revealed = run.id; const c = document.querySelector(".stickercard"); c.classList.remove("reveal"); void c.offsetWidth; c.classList.add("reveal"); }
 }
 function bestBitsOf(r) {
   const rec = (r.records || []).reduce((a, b) => ((b.m3 ?? 0) > (a?.m3 ?? -1) ? b : a), null);

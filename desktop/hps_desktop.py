@@ -162,10 +162,10 @@ def main(argv=None):
                  "then run this again. (Or use `python hps.py app` to open the app in your browser.)")
     _mac_branding()
     httpd = start_server()
-    url = f"http://127.0.0.1:{httpd.server_address[1]}/?desktop=1#graph"
+    url = f"http://127.0.0.1:{httpd.server_address[1]}/?desktop=1#home"
     api = Api()
     api.window = webview.create_window(APP_NAME, url, js_api=api, width=1320, height=860,
-                                       min_size=(1040, 700), background_color="#F5F5F7", text_select=True)
+                                       min_size=(1040, 700), background_color="#EEF4F0", text_select=True)
     webview.start(_mac_icon, private_mode=False, storage_path=str(storage_dir()),
                   icon=str(ICON_PNG) if ICON_PNG.exists() else None)
     httpd.shutdown()

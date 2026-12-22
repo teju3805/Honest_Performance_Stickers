@@ -12,7 +12,7 @@ export function layout(g, seed = 1) {
     const a = (2 * Math.PI * i) / n - Math.PI / 2;
     return [0.5 + 0.42 * Math.cos(a), 0.5 + 0.42 * Math.sin(a)];
   });
-  if (n <= 3 || n > MAX_DRAW || isCycle(g)) return pos;
+  if (n <= 3 || n > MAX_DRAW || isCycle(g) || !inOnePiece(g)) return pos;
   // Fruchterman–Reingold from the circle, a little jitter for symmetry breaking
   const rng = makeRng(seed);
   for (const p of pos) { p[0] += (rng() - 0.5) * 0.02; p[1] += (rng() - 0.5) * 0.02; }
@@ -39,6 +39,14 @@ export function layout(g, seed = 1) {
     t *= 0.985;
   }
   return fit(pos);
+}
+
+// Separate pieces repel each other off the page, so those graphs stay on the circle.
+function inOnePiece(g) {
+  const root = Array.from({ length: g.n }, (_, i) => i), find = (i) => { while (root[i] !== i) i = root[i]; return i; };
+  let parts = g.n;
+  for (const [u, v] of g.edges) { const a = find(u), b = find(v); if (a !== b) { root[a] = b; parts--; } }
+  return parts === 1;
 }
 
 function isCycle(g) {

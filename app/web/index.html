@@ -16,6 +16,7 @@
       <div><b>HPS Studio</b><span>Honest Performance Stickers</span></div>
     </div>
     <nav class="nav">
+      <a href="#home" data-nav="home"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9l7-6 7 6v8h-5v-5H8v5H3z"/></svg>Home</a>
       <p class="grp">Test</p>
       <a href="#graph" data-nav="wizard"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14" /></svg>New test</a>
       <a href="#play" data-nav="play"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="6" r="2.5"/><circle cx="15" cy="5" r="2.5"/><circle cx="11" cy="15" r="2.5"/><path d="M7.5 6l5-.6M6.3 8l3.5 5M14 7.300l-2 5.300"/></svg>Playground</a>
@@ -32,6 +33,19 @@
   </aside>
 
   <main class="main">
+    <!-- ================================================= HOME -->
+    <section class="page home" id="v-home" data-page="home">
+      <div class="hero"><div class="pitch"><h1>Can you beat the quantum algorithm?</h1><p>Two colours. Join as many different-coloured circles as you can.</p>
+        <div class="duel"><div><b id="h-you">0</b><span id="h-who">you</span></div><div><b id="h-q"></b><span>QAOA, on average</span></div><div><b id="h-best">?</b><span>best possible</span></div></div>
+        <div class="meter"><i id="h-meter"></i></div><p class="hsay" id="h-say" aria-live="polite"></p><button type="button" class="ghostbtn" id="h-new">New puzzle</button></div>
+        <svg id="h-svg" viewBox="0 0 640 440" aria-label="Puzzle"></svg></div>
+      <div class="tiles">
+        <a href="#graph" class="t1"><b>Race the solvers</b><span>Pick a graph, place a bet, watch six methods compete with the real NASA code.</span></a>
+        <a href="#play" class="t2"><b>Playground</b><span>Seven levels, a heat slider and a quantum landscape to steer.</span></a>
+        <a href="#study" class="t3"><b>25,200 runs later</b><span>See who won our full study, graph by graph.</span></a>
+      </div>
+    </section>
+
     <!-- ================================================= WIZARD -->
     <section class="wizard" id="v-wizard" data-page="wizard">
       <header class="wizhead">
@@ -65,7 +79,7 @@
                   <select id="ds-fam" aria-label="Family"><option value="">All families</option><option value="er25">Sparse random</option><option value="er50">Random</option><option value="er75">Dense random</option><option value="reg3">3-regular</option></select>
                   <select id="ds-n" aria-label="Nodes"><option value="">Any size</option><option>8</option><option>10</option><option>12</option><option>14</option><option>16</option><option>18</option><option>20</option></select>
                 </div>
-                <div class="tablewrap ds"><table class="list" id="ds-table"><thead><tr><th>Name</th><th class="r">Nodes</th><th class="r">Edges</th><th>Family</th><th class="r">Optimum</th></tr></thead><tbody></tbody></table></div>
+                <div class="gallery" id="ds-table"></div>
                 <p class="foot mute" id="ds-count"></p>
               </div>
 
@@ -116,7 +130,8 @@
                 <p class="eyebrow">Selected graph</p>
                 <h2 id="gname">—</h2>
                 <p class="mute small" id="gkind"></p>
-                <svg id="gprev" class="preview" role="img" aria-label="Preview of the selected graph"></svg>
+                <svg id="gprev" class="preview" role="img" aria-label="Selected graph. Click circles to try your own split."></svg>
+                <p class="trycut" id="trycut"></p>
                 <dl class="facts" id="gfacts"></dl>
                 <button type="button" class="btn wide" id="b-gsave">Save graph file…</button>
               </div>
@@ -176,7 +191,8 @@
                 <div class="bar"><i id="pbar"></i></div>
                 <span class="mute small" id="ptime"></span>
               </div>
-              <div class="tablewrap"><table class="list runlist"><thead><tr><th>Solver</th><th>Status</th><th class="r">Found optimum</th><th>Average answer ÷ best</th><th>Grade</th></tr></thead><tbody id="runrows"></tbody></table></div>
+              <div class="race" id="runrows"></div>
+              <p class="mute small axis"><span>0</span><span>average answer ÷ best possible</span><span>best possible</span></p>
               <div class="btnrow">
                 <button type="button" class="btn primary" id="b-start">Start run</button>
                 <button type="button" class="btn" id="b-cancel" hidden>Stop</button>
