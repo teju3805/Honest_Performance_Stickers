@@ -53,7 +53,7 @@ function boot() {
   });
   Object.assign(state, pick(store.get("hps-prefs-v1", {}), ["classical", "qaoa", "runs", "seed"]));
   $("runs").value = state.runs; $("seed").value = state.seed;
-  bindWizard(); bindGraph(); bindSolvers(); bindRun(); bindStickers(); bindExport(); bindHistory(); bindStudy(); bindCheck(); renderHelp(); initPlay(() => state.graph); initHome();
+  bindLooks(); bindWizard(); bindGraph(); bindSolvers(); bindRun(); bindStickers(); bindExport(); bindHistory(); bindStudy(); bindCheck(); renderHelp(); initPlay(() => state.graph); initHome();
   addEventListener("hashchange", route);
 
   fetch("data/dataset.json").then((r) => r.json()).then((d) => {
@@ -75,6 +75,11 @@ function boot() {
   addEventListener("pywebviewready", hookDesktop); hookDesktop();
   if (window.claude?.use) window.claude.use("downloads").then((ns) => { state.dl = ns; }).catch(() => {});
   route();
+}
+function bindLooks() {
+  const set = (k) => { document.documentElement.dataset.look = k; store.set("hps-look-v1", k); document.querySelectorAll(".looks button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.look === k)); };
+  document.querySelectorAll(".looks button").forEach((b) => { b.onclick = () => set(b.dataset.look); });
+  set(store.get("hps-look-v1", "sky"));
 }
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
 const savePrefs = () => store.set("hps-prefs-v1", { classical: state.classical, qaoa: state.qaoa, runs: state.runs, seed: state.seed });
@@ -215,12 +220,11 @@ function graphChanged(g) {
     updatePrediction();
   }, 120);
 }
-const FCOL = { er25: "#0a84ff", er50: "#ff9f0a", er75: "#e8452c", reg3: "#1a9e5c" };
 const thumbs = new Map();
 function thumb(d) {
   if (!thumbs.has(d.name)) {
     const P = layout(d).map(([x, y]) => [x * 150, y * 104]);
-    thumbs.set(d.name, `<svg viewBox="0 0 150 104" aria-hidden="true">${d.edges.map(([u, v]) => `<path d="M${P[u].map((z) => z.toFixed(1))}L${P[v].map((z) => z.toFixed(1))}"/>`).join("")}${P.map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="${FCOL[d.family] || "#5e5ce6"}"/>`).join("")}</svg>`);
+    thumbs.set(d.name, `<svg viewBox="0 0 150 104" aria-hidden="true">${d.edges.map(([u, v]) => `<path d="M${P[u].map((z) => z.toFixed(1))}L${P[v].map((z) => z.toFixed(1))}"/>`).join("")}${P.map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="var(--n0)"/>`).join("")}</svg>`);
   }
   return thumbs.get(d.name);
 }
@@ -360,14 +364,14 @@ function drawRunRows() {
   renderGuess();
   const box = $("runrows"), key = state.runRows.map((r) => r.entry.label).join("|");
   if (box.dataset.key !== key || state.runRows.every((r) => !r.result && r.status === "waiting")) {
-    box.dataset.key = key; let q = 0;
-    box.innerHTML = state.runRows.map((r) => `<div class="lane2" style="--c:${r.entry.solver === "qaoa" ? QCOLORS[q++ % QCOLORS.length] : SOLVERS[r.entry.solver].color}"><b>${esc(r.entry.label)}</b><div class="track"><i></i><em></em></div><span class="st"></span></div>`).join("");
+    box.dataset.key = key;
+    box.innerHTML = state.runRows.map((r) => `<div class="lane2"><b>${esc(r.entry.label)}</b><div class="track"><i></i><em></em></div><span class="st"></span></div>`).join("");
     void box.offsetWidth;
   }
   const lead = state.runRows.some((r) => r.result) ? bestQ() : [];
   state.runRows.forEach((r, i) => {
     const el = box.children[i], s = r.result?.sticker, q = s?.quality.per_sample_ratio ?? 0;
-    el.className = `lane2 ${r.status}${s && lead.includes(r.entry.label) ? " ahead" : ""}`;
+    el.className = `lane2 ${r.entry.solver === "qaoa" ? "q " : ""}${r.status}${s && lead.includes(r.entry.label) ? " ahead" : ""}`;
     el.querySelector("em").style.left = el.querySelector("i").style.width = `${100 * q}%`;
     el.querySelector(".st").innerHTML = s ? `<strong>${f3(q)}</strong> <span class="gb" style="background:${S.GRADE_COLOURS[s.grade]}">${s.grade}</span> ${s.success.successes}/${s.runs} found it` : r.status === "running" ? esc(r.note || "running") : r.status === "stopped" ? "stopped" : "ready";
   });
