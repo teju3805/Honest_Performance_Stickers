@@ -8,7 +8,7 @@ HPS Studio is the project's desktop app. A five-step guided wizard takes you fro
 4. **Stickers** — the verdict in one sentence, a results table (grade, runs that found the optimum, 95% interval, per-sample quality, best of 40, time per run) and, for the selected row, its energy-label sticker plus the best cut drawn on the graph; for QAOA also the optimizer's progress and the final state's cut distribution.
 5. **Export** — choose what to save (a one-page run report for reviews, PNG/SVG sticker images, the checkable JSON files, printable labels, the graph file) and save it all into one new folder.
 
-The sidebar also has **Past runs** (last 25, kept on this computer), **Study results** (the Semester VIII heatmap and findings), **Check a sticker** (tamper check, Python checker too) and **Help**.
+The sidebar also has a **Playground** (split a graph by hand against random, QAOA and the optimum; drive annealing with a temperature slider; drag through QAOA's p = 1 angle landscape and measure it; computed live in JavaScript for learning, never used for stickers), **Past runs** (last 25, kept on this computer), **Study results** (the Semester VIII heatmap and findings), **Check a sticker** (tamper check, Python checker too) and **Help**.
 
 ## Install it as an app (Mac and Windows)
 

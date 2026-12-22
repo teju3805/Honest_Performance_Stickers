@@ -18,6 +18,7 @@
     <nav class="nav">
       <p class="grp">Test</p>
       <a href="#graph" data-nav="wizard"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14" /></svg>New test</a>
+      <a href="#play" data-nav="play"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="6" r="2.5"/><circle cx="15" cy="5" r="2.5"/><circle cx="11" cy="15" r="2.5"/><path d="M7.5 6l5-.6M6.3 8l3.5 5M14 7.300l-2 5.300"/></svg>Playground</a>
       <p class="grp">Library</p>
       <a href="#history" data-nav="history"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/></svg>Past runs</a>
       <a href="#study" data-nav="study"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 16V9M8 16V5M13 16v-5M18 16V3"/></svg>Study results</a>
@@ -169,12 +170,13 @@
           <div class="narrow">
             <h1 id="run-title">Ready to run</h1>
             <p class="lead" id="run-lead"></p>
+            <div class="card guess" id="guess"></div>
             <div class="card">
               <div class="runhead">
                 <div class="bar"><i id="pbar"></i></div>
                 <span class="mute small" id="ptime"></span>
               </div>
-              <div class="tablewrap"><table class="list runlist"><thead><tr><th>Solver</th><th>Status</th><th class="r">Found optimum</th><th>Grade</th></tr></thead><tbody id="runrows"></tbody></table></div>
+              <div class="tablewrap"><table class="list runlist"><thead><tr><th>Solver</th><th>Status</th><th class="r">Found optimum</th><th>Average answer ÷ best</th><th>Grade</th></tr></thead><tbody id="runrows"></tbody></table></div>
               <div class="btnrow">
                 <button type="button" class="btn primary" id="b-start">Start run</button>
                 <button type="button" class="btn" id="b-cancel" hidden>Stop</button>
@@ -236,6 +238,28 @@
         <span class="hint" id="hint"></span>
         <button type="button" class="btn primary" id="b-next">Continue</button>
       </footer>
+    </section>
+
+    <!-- ================================================= PLAY -->
+    <section class="page" id="v-play" data-page="play" hidden>
+      <div class="pagehead"><div><h1>Playground</h1><p class="lead">Split the circles into two teams so that as many lines as possible join different teams. That's Max-Cut, the puzzle every solver here works on.</p></div>
+        <div class="seg big" role="tablist" id="ptabs"><button type="button" role="tab" data-ptab="beat" aria-selected="true">Beat the machine</button><button type="button" role="tab" data-ptab="heat" aria-selected="false">Control the heat</button><button type="button" role="tab" data-ptab="steer" aria-selected="false">Steer QAOA</button></div></div>
+      <div class="levels" id="p-levels"></div>
+      <div class="playgrid">
+        <div class="card board"><div class="score"><span>Lines cut</span><b id="p-cut">0</b><span>of best</span><b id="p-opt">?</b></div><svg id="p-svg" viewBox="0 0 640 440" aria-label="Puzzle graph"></svg></div>
+        <div class="card" data-ppane="beat"><h2>Can you out-think them?</h2><ul class="ladder" id="p-ladder"></ul><p class="say" id="p-msg" aria-live="polite"></p><p class="mute small" id="p-moves"></p>
+          <div class="btnrow"><button type="button" class="btn primary" id="p-next" hidden>Next level</button><button type="button" class="btn" id="p-hint">Hint</button><button type="button" class="btn" id="p-reset">Reset</button><button type="button" class="btn" id="p-show">Show an answer</button></div></div>
+        <div class="card" data-ppane="heat" hidden><h2>You are the thermostat</h2><p class="mute">Simulated annealing flips circles at random. Heat decides how often it accepts a bad move. Start hot, then cool it slowly.</p>
+          <label class="temp" for="a-temp"><span>Temperature</span><b id="a-t"></b></label><input type="range" id="a-temp" min="0" max="100" step="0.1" value="80"><p class="say" id="a-mood"></p>
+          <svg id="a-chart" viewBox="0 0 400 124" preserveAspectRatio="none" aria-label="Cut value over time"></svg><p class="small mute">Dashed line: the optimum. Best so far: <b id="a-best"></b></p>
+          <div class="btnrow"><button type="button" class="btn primary" id="a-go">Start flipping</button><button type="button" class="btn" id="a-auto">Cool it for me</button><button type="button" class="btn" id="a-scr">Scramble</button></div></div>
+        <div class="card" data-ppane="steer" hidden><h2>Find the bright spot</h2><p class="mute">Drag the dot. Each place is one setting of QAOA's two angles; yellow means better answers on average.</p>
+          <canvas id="q-land" width="600" height="300" tabindex="0" role="application" aria-label="QAOA landscape. Arrow keys move the dot."></canvas><p class="small mute" id="q-ang"></p>
+          <div class="qnums"><div><b id="q-exp"></b><span>average answer ÷ best</span></div><div><b id="q-pop"></b><span>chance of the best cut per shot</span></div></div>
+          <div class="qhist" id="q-hist"></div><p class="small mute">Chance of each cut value; the best possible is green.</p><p class="say" id="q-msg" aria-live="polite"></p>
+          <div class="btnrow"><button type="button" class="btn primary" id="q-shoot">Measure 40 times</button><button type="button" class="btn" id="q-climb">Let the optimizer climb</button></div></div>
+      </div>
+      <p class="mute small">Calculated live inside the app for learning. Stickers always come from a full test with the real solvers.</p>
     </section>
 
     <!-- ================================================= HISTORY -->

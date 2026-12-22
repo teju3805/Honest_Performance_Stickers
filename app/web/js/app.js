@@ -6,6 +6,7 @@ import { GraphEditor, drawMini, layout } from "./graphview.js";
 import { hbars, convergence, distribution, esc } from "./charts.js";
 import { stickerSVG, svgToPng } from "./stickersvg.js";
 import { makeZip } from "./zip.js";
+import { initPlay, openPlay, closePlay, confetti } from "./play.js";
 import { reportHTML, verdictText } from "./report.js";
 
 const $ = (id) => document.getElementById(id);
@@ -17,7 +18,7 @@ const store = {
 };
 
 const STEPS = ["graph", "solvers", "run", "stickers", "export"];
-const PAGES = ["history", "study", "check", "help"];
+const PAGES = ["play", "history", "study", "check", "help"];
 const SOLVERS = {
   sa: { label: "Simulated annealing", sub: "Flips one node at a time while cooling from hot to cold", cfg: "1,000 sweeps · 5 runs × 8 chains · T 5 → 0.1", color: "#007aff" },
   pt: { label: "Parallel tempering", sub: "8 copies at different temperatures that swap places", cfg: "1,000 sweeps · 5 × 8 replicas · T 0.1–2", color: "#5856d6" },
@@ -48,7 +49,7 @@ function boot() {
   });
   Object.assign(state, pick(store.get("hps-prefs-v1", {}), ["classical", "qaoa", "runs", "seed"]));
   $("runs").value = state.runs; $("seed").value = state.seed;
-  bindWizard(); bindGraph(); bindSolvers(); bindRun(); bindStickers(); bindExport(); bindHistory(); bindStudy(); bindCheck(); renderHelp();
+  bindWizard(); bindGraph(); bindSolvers(); bindRun(); bindStickers(); bindExport(); bindHistory(); bindStudy(); bindCheck(); renderHelp(); initPlay(() => state.graph);
   addEventListener("hashchange", route);
 
   fetch("data/dataset.json").then((r) => r.json()).then((d) => {
@@ -99,6 +100,7 @@ function showPage(p) {
   state.page = p;
   document.querySelectorAll("[data-page]").forEach((s) => { s.hidden = s.dataset.page !== p; });
   document.querySelectorAll(".nav a").forEach((a) => { if (a.dataset.nav === p) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  if (p === "play") openPlay(); else closePlay();
   if (p === "history") renderHistory();
   if (p === "study") loadStudy();
 }
@@ -310,6 +312,7 @@ ${why ? `<p class="sumwarn">${esc(why)}</p>` : `<p class="sumok">Ready. Continue
 function bindRun() {
   $("b-start").onclick = startRun;
   $("b-cancel").onclick = () => state.job?.cancel();
+  $("guess").addEventListener("click", (e) => { const b = e.target.closest("[data-bet]"); if (b && !b.disabled) { state.guess = b.dataset.bet; renderGuess(); } });
 }
 function renderRun() {
   const same = state.runRows.length && state.runRows.map((r) => keyOf(r.entry)).join() === entries().map(keyOf).join() && state.run?.graph?.name === state.graph?.name;
@@ -321,11 +324,21 @@ function renderRun() {
   }
   drawRunRows(); renderFooter();
 }
+const bestQ = () => { const q = state.runRows.filter((r) => r.result).map((r) => [r.entry.label, r.result.sticker.quality.per_sample_ratio ?? 0]); const m = Math.max(...q.map((x) => x[1])); return q.filter((x) => x[1] >= m - 1e-9).map((x) => x[0]); };
+function renderGuess() {
+  const box = $("guess"), all = state.runRows.length > 1 && state.runRows.every((r) => r.result), started = !!state.job || state.runRows.some((r) => r.result);
+  box.hidden = state.runRows.length < 2 || (started && !state.guess);
+  if (!state.runRows.some((r) => r.entry.label === state.guess)) state.guess = null;
+  if (box.hidden) return;
+  if (all && state.guess) { const w = bestQ(), ok = w.includes(state.guess); box.innerHTML = `<h2>${ok ? "You called it" : "Not this time"}</h2><p>You picked <b>${esc(state.guess)}</b>. ${ok ? (w.length > 1 ? "It tied for the best average answer." : "It gave the best average answer.") : `Best average answer: <b>${esc(w.join(", "))}</b>.`}</p>`; return; }
+  box.innerHTML = `<h2>${started ? "Your pick is locked in" : "Place your bet: who gives the best average answer?"}</h2><div class="bets">${[...new Set(state.runRows.map((r) => r.entry.label))].map((l) => `<button type="button" class="btn" ${started ? "disabled" : ""} aria-pressed="${l === state.guess}" data-bet="${esc(l)}">${esc(l)}</button>`).join("")}</div>`;
+}
 function drawRunRows() {
+  renderGuess();
   $("runrows").innerHTML = state.runRows.map((r) => {
     const s = r.result?.sticker;
     const st = r.status === "running" ? `<span class="spin"></span>${esc(r.note || "Running")}` : r.status === "done" ? "Done" : r.status === "stopped" ? "Stopped" : "Waiting";
-    return `<tr><td>${esc(r.entry.label)}</td><td>${st}</td><td class="r">${s ? `${s.success.successes}/${s.runs}` : ""}</td><td>${s ? `<span class="gb" style="background:${S.GRADE_COLOURS[s.grade]}">${s.grade}</span>` : ""}</td></tr>`;
+    return `<tr><td>${esc(r.entry.label)}</td><td>${st}</td><td class="r">${s ? `${s.success.successes}/${s.runs}` : ""}</td><td>${s ? `<span class="lane"><i style="width:${100 * (s.quality.per_sample_ratio ?? 0)}%"></i></span>${f3(s.quality.per_sample_ratio)}` : `<span class="lane"></span>`}</td><td>${s ? `<span class="gb" style="background:${S.GRADE_COLOURS[s.grade]}">${s.grade}</span>` : ""}</td></tr>`;
   }).join("");
 }
 function startRun() {
@@ -371,6 +384,7 @@ function finishRun(complete) {
   if (complete) {
     $("pbar").style.width = "100%";
     $("run-title").textContent = "Finished";
+    if (state.guess && bestQ().includes(state.guess)) confetti();
     $("run-lead").textContent = `${state.run.results.length} stickers in ${secs < 60 ? secs.toFixed(1) + " s" : (secs / 60).toFixed(1) + " min"}. ${verdictText(state.run)}`;
   } else if (!$("runerr").textContent || $("runerr").hidden) {
     $("run-title").textContent = "Stopped";

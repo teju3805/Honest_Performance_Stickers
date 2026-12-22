@@ -259,3 +259,32 @@ tr[aria-selected=true] .ci{background:rgb(255 255 255/.3)}tr[aria-selected=true]
   .main,.wizard{height:auto;overflow:visible}.wizbody,.page{padding:18px 16px}.wizhead,.wizfoot{padding:10px 16px}
   .form,.form.inline{grid-template-columns:minmax(0,1fr)}.form label{text-align:left}
 }
+
+/* playground */
+.levels{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.levels button{appearance:none;border:.5px solid rgb(0 0 0/.12);background:#fff;border-radius:10px;padding:8px 14px;text-align:left;box-shadow:var(--shadow)}
+.levels button[aria-pressed=true]{background:var(--blue);color:#fff}
+.levels b,.levels span{display:block;font-size:13px}.levels span{color:#8a6100}.levels i{font-style:normal;opacity:.25}.levels [aria-pressed=true] span{color:#fff}
+.playgrid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);gap:14px;align-items:start}
+@media (max-width:960px){.playgrid{grid-template-columns:minmax(0,1fr)}}
+.score{display:flex;align-items:baseline;gap:8px;color:var(--mute)}.score b{font-size:38px;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums}
+#p-svg{width:100%;display:block;user-select:none}
+#p-svg line{stroke:#c7c7cc;stroke-width:3;stroke-dasharray:5 6;transition:stroke .2s,stroke-width .2s}#p-svg line.cut{stroke:#1d1d1f;stroke-width:5;stroke-dasharray:none}
+#p-svg circle{fill:#0a84ff;stroke:#fff;stroke-width:4;transition:fill .2s,r .15s}#p-svg .b circle{fill:#ff9f0a}
+#p-svg text{fill:#fff;font:700 15px var(--font);text-anchor:middle;dominant-baseline:central;pointer-events:none}#p-svg .b text{fill:#1d1d1f}
+#p-svg.tap g{cursor:pointer}#p-svg.tap g:hover circle{r:25px}#p-svg g:focus-visible{outline:none}#p-svg g:focus-visible circle{stroke:#1d1d1f}
+#p-svg .hint circle{stroke:#ff3b30;stroke-width:6;animation:hp .7s ease-in-out infinite alternate}@keyframes hp{to{r:27px}}
+.ladder{list-style:none;margin:0 0 12px;padding:0}.ladder li{display:grid;grid-template-columns:26px 1fr auto;padding:9px 0;border-bottom:.5px solid var(--line);color:var(--mute)}
+.ladder b{font-weight:500}.ladder em{font-style:normal;font-variant-numeric:tabular-nums}.ladder .hit{color:var(--ink)}.ladder .hit span{color:#c98a00}
+.say{font-size:15px;font-weight:500;min-height:46px}
+.temp{display:flex;justify-content:space-between;margin-top:12px}.temp b{font-size:20px}
+#a-temp{appearance:none;-webkit-appearance:none;width:100%;height:14px;min-height:0;padding:0;border:0;border-radius:7px;background:linear-gradient(90deg,#0a84ff,#ffd60a,#ff3b30);margin:8px 0 12px}
+#a-temp::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 1px 5px rgb(0 0 0/.45)}
+#a-chart{width:100%;height:130px;background:var(--panel2);border-radius:8px}#a-chart polyline{fill:none;stroke:var(--blue);stroke-width:2;vector-effect:non-scaling-stroke}#a-chart .goal{stroke:var(--green);stroke-width:1.5;stroke-dasharray:5 4;vector-effect:non-scaling-stroke}
+#q-land{width:100%;display:block;border-radius:10px;cursor:grab;touch-action:none}#q-land:active{cursor:grabbing}
+.qnums{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}.qnums b{display:block;font-size:24px}.qnums span{color:var(--mute);font-size:12.5px}
+.qhist{display:flex;gap:3px;height:130px}.qhist div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%}.qhist i{width:100%;background:#a7c8f5;border-radius:3px 3px 0 0;transition:height .12s;flex-shrink:1}.qhist .top i{background:#34c759}.qhist span,.qhist small{font-size:11px;color:var(--mute);flex:none}.qhist small{font-weight:700;color:var(--ink);min-height:16px}
+.bets{display:flex;gap:8px;flex-wrap:wrap}.bets [aria-pressed=true]{background:var(--blue);color:#fff;opacity:1}
+.lane{display:inline-block;width:120px;height:10px;border-radius:5px;background:#e5e5ea;margin-right:8px;overflow:hidden}.lane i{display:block;height:100%;background:var(--blue)}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:99}
+.qrow select,.qrow input{height:30px}.form.inline{justify-content:start}
