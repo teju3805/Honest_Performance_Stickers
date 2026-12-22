@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HPS Studio</title>
+<meta name="claude:search" content="HPS Studio is an app for testing Max-Cut solvers and making Honest Performance Stickers. Draw, generate, upload or pick a graph, run quantum QAOA and classical solvers on it, and get an energy-label style sticker with an A to G grade for each solver. It also explores the study's 2,520 stickers and checks sticker files for tampering. Dark navy header, graph editor canvas, sticker cards.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;700;800&family=Red+Hat+Text:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#test" aria-label="HPS Studio home">
+    <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="7" fill="#4fc1c6"/><rect x="7" y="8" width="10" height="3.5" rx="1.5" fill="#0b1433"/><rect x="7" y="14" width="14" height="3.5" rx="1.5" fill="#0b1433" opacity=".7"/><rect x="7" y="20" width="18" height="3.5" rx="1.5" fill="#0b1433" opacity=".45"/></svg>
+    <span><b>HPS Studio</b><small>Honest Performance Stickers</small></span>
+  </a>
+  <nav class="tabs" aria-label="Sections">
+    <a href="#test" data-view="test">Test</a>
+    <a href="#results" data-view="results">Stickers</a>
+    <a href="#explore" data-view="explore">Explore study</a>
+    <a href="#check" data-view="check">Check</a>
+    <a href="#history" data-view="history">History</a>
+    <a href="#learn" data-view="learn">Learn</a>
+  </nav>
+  <button class="mode" id="mode" type="button" aria-haspopup="dialog">Starting…</button>
+  <claude-share></claude-share>
+</header>
+
+<main>
+<!-- ============================================================ TEST -->
+<section id="v-test" class="view" data-view="test">
+  <div class="testgrid">
+    <div class="panel graphpanel">
+      <div class="phead">
+        <div>
+          <h1 id="gname">Graph</h1>
+          <p class="mute" id="gstats">Loading…</p>
+        </div>
+        <div class="srcbtns" role="group" aria-label="Get a graph">
+          <button type="button" class="btn" id="b-dataset">Dataset</button>
+          <button type="button" class="btn" id="b-generate">Generate</button>
+          <label class="btn" for="f-upload">Upload</label>
+          <input type="file" id="f-upload" accept=".txt,.csv,.gset,.edges" hidden>
+        </div>
+      </div>
+      <div class="tools" role="toolbar" aria-label="Edit graph">
+        <div class="seg" role="radiogroup" aria-label="Tool">
+          <button type="button" data-tool="move" aria-pressed="true" title="Drag nodes; click an edge to change its weight">Move</button>
+          <button type="button" data-tool="node" aria-pressed="false" title="Click empty space to add a node">Add node</button>
+          <button type="button" data-tool="edge" aria-pressed="false" title="Drag from one node to another">Add edge</button>
+          <button type="button" data-tool="erase" aria-pressed="false" title="Click a node or edge to remove it">Erase</button>
+        </div>
+        <div class="seg">
+          <button type="button" id="b-undo" title="Undo (Ctrl+Z)">Undo</button>
+          <button type="button" id="b-redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+          <button type="button" id="b-layout" title="Tidy the layout">Tidy</button>
+          <button type="button" id="b-clear" title="Start an empty graph">Clear</button>
+          <button type="button" id="b-gdown" title="Download as G-set text">Save graph</button>
+        </div>
+      </div>
+      <div class="canvaswrap" id="canvaswrap">
+        <svg id="gsvg" role="img" aria-label="Graph editor"></svg>
+        <div class="toobig" id="toobig" hidden></div>
+        <div class="legend" id="glegend" hidden></div>
+      </div>
+      <div class="facts" id="gfacts"></div>
+    </div>
+
+    <div class="panel runpanel">
+      <h2>Solvers</h2>
+      <p class="mute small" id="tunednote">Settings are the ones tuned with equal effort in the study.</p>
+      <div class="solverlist" id="classical"></div>
+      <div class="qhead"><h3>QAOA runs</h3><button type="button" class="btn small" id="b-addq">Add QAOA</button></div>
+      <div id="qlist"></div>
+      <div class="runrow">
+        <label for="runs">Runs per solver</label>
+        <input id="runs" type="number" min="1" max="30" value="10" inputmode="numeric">
+        <label for="seed">First seed</label>
+        <input id="seed" type="number" min="0" value="100" inputmode="numeric">
+      </div>
+      <div class="estimate mute small" id="estimate"></div>
+      <button type="button" class="primary" id="b-run">Run and make stickers</button>
+      <div class="progress" id="progress" hidden>
+        <div class="bar"><i id="pbar"></i></div>
+        <div class="prow"><span id="pstatus">Starting…</span><button type="button" class="link" id="b-cancel">Cancel</button></div>
+        <div class="live" id="live"></div>
+      </div>
+      <p class="err" id="runerr" role="alert" hidden></p>
+    </div>
+  </div>
+</section>
+
+<!-- ========================================================= RESULTS -->
+<section id="v-results" class="view" data-view="results" hidden>
+  <div class="empty" id="r-empty">
+    <h1>No stickers yet</h1>
+    <p>Run some solvers on a graph and their stickers appear here.</p>
+    <a class="primary inline" href="#test">Go to Test</a>
+  </div>
+  <div id="r-body" hidden>
+    <div class="rhead">
+      <div>
+        <p class="kicker mute" id="r-kicker"></p>
+        <h1 id="r-title"></h1>
+      </div>
+      <div class="rbtns">
+        <button type="button" class="btn" id="b-zip">Download all</button>
+        <button type="button" class="btn" id="b-rerun">Run again</button>
+      </div>
+    </div>
+    <div class="cards" id="r-cards"></div>
+    <div class="rgrid">
+      <div class="panel"><h2>Success probability</h2><p class="mute small">Share of runs whose best of 40 cuts was the exact optimum, with 95% Wilson interval.</p><div class="hbars" id="r-success"></div></div>
+      <div class="panel"><h2>Per-sample quality</h2><p class="mute small">Average single output ÷ optimum. QAOA: exact expected cut of its final state.</p><div class="hbars" id="r-quality"></div></div>
+    </div>
+    <div class="panel" id="detail">
+      <div class="dhead">
+        <h2 id="d-title">Sticker</h2>
+        <div class="dbtns">
+          <button type="button" class="btn small" data-dl="png">PNG</button>
+          <button type="button" class="btn small" data-dl="svg">SVG</button>
+          <button type="button" class="btn small" data-dl="html">HTML label</button>
+          <button type="button" class="btn small" data-dl="json">JSON</button>
+          <button type="button" class="btn small" id="b-copy">Copy JSON</button>
+        </div>
+      </div>
+      <div class="dgrid">
+        <div class="stickerbox" id="d-sticker"></div>
+        <div class="dside">
+          <h3>Best cut found</h3>
+          <svg id="d-graph" class="minigraph" role="img" aria-label="Best partition found"></svg>
+          <p class="mute small" id="d-cutnote"></p>
+          <div id="d-qaoa" hidden>
+            <h3>Optimizer progress</h3>
+            <svg id="d-conv" class="chart" role="img" aria-label="Expected cut at each objective evaluation"></svg>
+            <h3>Final state: probability of each cut value</h3>
+            <svg id="d-dist" class="chart" role="img" aria-label="Probability of each cut value"></svg>
+          </div>
+          <h3>Limitations</h3>
+          <ul class="lims" id="d-lims"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========================================================= EXPLORE -->
+<section id="v-explore" class="view" data-view="explore" hidden>
+  <div class="xhero">
+    <p class="kicker" id="x-kicker">Semester VIII study</p>
+    <h1 id="x-title">Loading the study…</h1>
+    <div class="figs" id="x-figs"></div>
+  </div>
+  <div class="panel">
+    <div class="xctrl">
+      <label for="x-metric">Colour by</label>
+      <select id="x-metric"><option value="m1">Success probability</option><option value="m2">Per-sample quality</option><option value="m3">Best of 40 ÷ optimum</option></select>
+      <label for="x-fam">Family</label>
+      <select id="x-fam"><option value="">All</option><option value="er25">Sparse random (25%)</option><option value="er50">Random (50%)</option><option value="er75">Dense random (75%)</option><option value="reg3">3-regular</option></select>
+    </div>
+    <div class="heat scroll"><div id="x-axis" class="haxis"></div><div id="x-grid"></div></div>
+    <div class="hleg"><span>0</span><i></i><span id="x-hi">1</span><span class="mute" id="x-legname">success probability</span></div>
+    <p class="mute small">Each column is one benchmark graph, sorted by size (8 → 20 nodes). Click a cell to read its sticker.</p>
+  </div>
+  <div class="xgrid">
+    <div class="panel" id="x-detail"><p class="mute">Click a cell to see its sticker.</p></div>
+    <div class="panel"><h2>Fairness: does the verdict change?</h2><div class="hbars" id="x-flip"></div><p class="mute small" id="x-flipnote"></p></div>
+  </div>
+  <div class="xgrid3">
+    <div class="panel"><h2>Noise removes the depth gain</h2><div class="hbars" id="x-noise"></div><p class="mute small">COBYLA, gain in expected cut ÷ optimum from p = 1 to p = 2, by depolarizing probability per gate (8-node graphs).</p></div>
+    <div class="panel"><h2>How fast would gates need to be?</h2><div class="hbars" id="x-be"></div><p class="mute small">Time per CNOT layer at which QAOA would match parallel tempering, optimistic model. Reference about 1 µs.</p></div>
+    <div class="panel"><h2>Large graphs, exact p = 1</h2><div class="hbars" id="x-gset"></div><p class="mute small">p = 1 QAOA expected cut ÷ best SA/PT cut (800–5,000 nodes).</p></div>
+  </div>
+</section>
+
+<!-- =========================================================== CHECK -->
+<section id="v-check" class="view" data-view="check" hidden>
+  <div class="checkgrid">
+    <div class="panel">
+      <h1>Check a sticker</h1>
+      <p>Every sticker carries a fingerprint of its content. Change any number and the fingerprint no longer matches. Drop a sticker file (.json, or .jsonl with many) or paste one below.</p>
+      <label class="drop" id="drop" for="f-check">
+        <b>Drop sticker files here</b>
+        <span class="mute">or click to choose</span>
+        <input type="file" id="f-check" accept=".json,.jsonl,.txt" multiple hidden>
+      </label>
+      <label for="c-text" class="small">Or paste sticker JSON</label>
+      <textarea id="c-text" rows="6" spellcheck="false" placeholder='{"schema": "hps-sticker/1.0", ...}'></textarea>
+      <div class="crow">
+        <button type="button" class="primary inline" id="b-check">Check</button>
+        <button type="button" class="btn" id="b-sample">Try a study sticker</button>
+        <button type="button" class="btn" id="b-tamper">Try an edited one</button>
+      </div>
+    </div>
+    <div class="panel" id="c-out"><p class="mute">Results appear here.</p></div>
+  </div>
+</section>
+
+<!-- ========================================================= HISTORY -->
+<section id="v-history" class="view" data-view="history" hidden>
+  <div class="hhead"><h1>History</h1><button type="button" class="btn" id="b-hclear">Clear history</button></div>
+  <p class="mute">Your last 25 runs, kept in this browser only.</p>
+  <div id="h-list"></div>
+</section>
+
+<!-- =========================================================== LEARN -->
+<section id="v-learn" class="view" data-view="learn" hidden>
+  <div class="learn">
+    <h1>Reading a sticker</h1>
+    <p class="lead">A sticker is an energy label for an optimizer. It summarises 10 independent runs of one solver, with one set of settings, on one graph, and it is honest by construction: the format has no way to leave out a loss.</p>
+    <div class="lgrid">
+      <div class="panel"><h2>The grade</h2><div id="l-scale"></div><p class="small mute">Thresholds on the success probability, fixed in the analysis plan before any result existed.</p></div>
+      <div class="panel"><h2>What each number means</h2>
+        <dl class="defs">
+          <dt>Success probability</dt><dd>Share of runs whose best of 40 output cuts equals the exact optimum (found by checking every possible split). Every solver returns exactly 40 cuts per run, so the comparison is fair.</dd>
+          <dt>95% interval</dt><dd>Wilson interval on that share. With 10 runs it is wide; it narrows with more runs.</dd>
+          <dt>Per-sample quality</dt><dd>Average value of one output ÷ the optimum. For QAOA it is the exact expected cut of the final quantum state.</dd>
+          <dt>Best-of-40 quality</dt><dd>Best of the 40 outputs ÷ the optimum, averaged over runs.</dd>
+          <dt>TTS99</dt><dd>Time to reach the optimum with 99% confidence: run time × the repeats needed. For QAOA this is classical simulation time, not quantum hardware time.</dd>
+          <dt>Fingerprint</dt><dd>First 16 hex digits of a SHA-256 hash of the sticker's content. Check it on the Check tab.</dd>
+        </dl>
+      </div>
+    </div>
+    <h2 class="sec">The solvers</h2>
+    <div class="solvers" id="l-solvers"></div>
+    <h2 class="sec">Laptop app and browser version</h2>
+    <div class="lgrid">
+      <div class="panel"><h3>Laptop app</h3><p>Start with <code>python hps.py app</code>. Runs the study's own Python code: NASA PySA for SA and PT, the fast QAOA engine cross-checked against NASA HybridQ, CVXPY for Goemans–Williamson, all four optimizers including COBYLA, QAOA up to 20 nodes and noise up to 10. Its stickers match the study's exactly.</p></div>
+      <div class="panel"><h3>Browser version</h3><p>Opens from a link with nothing to install. The same algorithms are rewritten in JavaScript and checked against the Python code (QAOA and noise agree to 10⁻¹³). COBYLA is not available, QAOA goes to 16 nodes and noise to 9. Its stickers say they came from the browser engine.</p></div>
+    </div>
+    <p class="mute small">Project: Honest Performance Stickers, batch ASAC-CP-076, Alliance University. Method and full results: <code>ANALYSIS_PLAN.md</code> and <code>docs/RESULTS.md</code> in the repository.</p>
+  </div>
+</section>
+</main>
+
+<!-- ========================================================= DIALOGS -->
+<dialog id="dlg-dataset" class="dlg">
+  <form method="dialog" class="dlgin">
+    <div class="dlghead"><h2>Pick a graph from the dataset</h2><button class="x" value="cancel" aria-label="Close">✕</button></div>
+    <div class="dsfilters">
+      <input id="ds-q" type="search" placeholder="Search by name" aria-label="Search graphs">
+      <select id="ds-split" aria-label="Set"><option value="benchmark">Benchmark set</option><option value="tuning">Tuning set</option><option value="check">Check graphs</option><option value="">All</option></select>
+      <select id="ds-fam" aria-label="Family"><option value="">All families</option><option value="er25">Sparse random</option><option value="er50">Random</option><option value="er75">Dense random</option><option value="reg3">3-regular</option></select>
+      <select id="ds-n" aria-label="Nodes"><option value="">Any size</option><option>8</option><option>10</option><option>12</option><option>14</option><option>16</option><option>18</option><option>20</option></select>
+    </div>
+    <div class="dslist" id="ds-list"></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-generate" class="dlg">
+  <form method="dialog" class="dlgin" id="gen-form">
+    <div class="dlghead"><h2>Generate a graph</h2><button class="x" value="cancel" aria-label="Close">✕</button></div>
+    <div class="genrow">
+      <label for="gen-fam">Family</label>
+      <select id="gen-fam"><option value="er25">Sparse random (25% of pairs)</option><option value="er50" selected>Random (50%)</option><option value="er75">Dense random (75%)</option><option value="reg3">3-regular</option><option value="cycle">Cycle</option><option value="grid">Grid</option><option value="complete">Complete</option></select>
+      <label for="gen-n">Nodes</label>
+      <input id="gen-n" type="number" min="3" max="40" value="10" inputmode="numeric">
+      <label for="gen-seed">Seed</label>
+      <input id="gen-seed" type="number" min="0" value="1" inputmode="numeric">
+    </div>
+    <p class="mute small">The study's families. Exact optimum and QAOA need 20 nodes or fewer (16 for QAOA in the browser).</p>
+    <div class="crow"><button class="primary inline" value="ok" id="gen-ok">Generate</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-weight" class="dlg small">
+  <form method="dialog" class="dlgin">
+    <div class="dlghead"><h2>Edge weight</h2><button class="x" value="cancel" aria-label="Close">✕</button></div>
+    <input id="w-val" type="number" step="any" value="1">
+    <div class="crow"><button class="primary inline" value="ok">Set weight</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-mode" class="dlg">
+  <form method="dialog" class="dlgin">
+    <div class="dlghead"><h2 id="m-title">Mode</h2><button class="x" value="cancel" aria-label="Close">✕</button></div>
+    <div id="m-body"></div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -8,6 +8,10 @@ The project standardises graph ingestion, Max-Cut formulation, solver execution,
 
 ---
 
+## HPS Studio — the app
+
+`python hps.py app` opens **HPS Studio** in your browser: draw, generate, upload or pick a Max-Cut graph; run QAOA (four optimizers, depth 1–5, optional noise) and simulated annealing, parallel tempering, Goemans–Williamson, local search and random cut on it with the study's own code; and get one Honest Performance Sticker per solver (A–G grade, Wilson interval, best cut drawn on the graph, QAOA convergence and final-state distribution), downloadable as PNG, SVG, HTML or JSON. It also explores the study's 2,520 stickers and checks sticker files for tampering. A browser-only version, with the algorithms re-implemented in JavaScript and checked against the Python code, runs from a link. Guide: [docs/APP.md](docs/APP.md).
+
 ## Semester VIII study (December 2026) — headline results
 
 The full pre-registered study (`ANALYSIS_PLAN.md`, committed before any result) has been run on all 140 benchmark graphs (8–20 nodes, four families), 10 independent seeds, every solver returning the same 40 candidate cuts. Full write-up with every table: **[docs/RESULTS.md](docs/RESULTS.md)**. Interactive explorer: `docs/explorer/index.html`.

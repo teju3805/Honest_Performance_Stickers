@@ -17,7 +17,13 @@ Nothing on `main` has been changed; this branch is waiting for the team's review
 Headline: tuned SA and PT found the exact optimum in 100% of runs; the best QAOA setting (COBYLA, p = 3) in 87.9%.
 Details and every other finding are in `docs/RESULTS.md`.
 
-## 2. Run it yourself (about 15 minutes to set up)
+## 2. The app: HPS Studio
+
+`python hps.py app` (after the setup below) opens the app in your browser: draw or pick a graph, run QAOA and the
+classical solvers with the real study code, and get stickers you can download. A browser-only version also runs
+from a link. Full guide: `docs/APP.md`.
+
+## 3. Run it yourself (about 15 minutes to set up)
 
 Python **3.10** is required (HybridQ does not install on newer versions).
 
@@ -43,16 +49,17 @@ python -m pytest -q tests/                                    # 24 tests, a few 
 python hps.py validate results/study/stickers.jsonl           # checks all 2,520 stickers
 python hps.py run instances/benchmark/er_n10_p25_s5021.txt --runs 3 --out my_stickers
 python verify/recompute_summary.py results/study              # re-derives the headline numbers from raw data
+python hps.py app                                             # opens HPS Studio in your browser
 ```
 `hps.py run` works on any graph file (G-set format, or a CSV of `u,v[,w]`) and writes one sticker per solver.
 
-## 3. Re-run the whole study
+## 4. Re-run the whole study
 
 See `docs/SEMESTER8_GUIDE.md`, section 3. It takes about 4–5 hours on a 2-core machine and is easiest on
 Linux, WSL or Docker, where `python fast_qaoa.py --build` compiles the fast C engine (on plain Windows the NumPy
 engine is used: correct, but much slower at 20 nodes). Every step resumes where it stopped if interrupted.
 
-## 4. Left for the team
+## 5. Left for the team
 
 1. Review and merge `fix/independent-repeats-sa-cooling`, then `semester8/full-study`.
 2. Put the real G-set files (G1, G2, G3, G14, G15, G22, G43, G48, G49, G55 from https://web.stanford.edu/~yyye/yyye/Gset/)

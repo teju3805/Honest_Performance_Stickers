@@ -29,3 +29,11 @@ jobs:
       - name: Check committed stickers
         run: |
           if ls results/study/stickers/*.json >/dev/null 2>&1; then python hps.py validate results/study/stickers.jsonl results/study/stickers/*.json; fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: HPS Studio browser engine matches the Python code
+        run: |
+          python app/tests/make_reference.py /tmp/ref.json
+          node app/tests/engine.test.mjs /tmp/ref.json /tmp/js_stickers
+          python hps.py validate /tmp/js_stickers/*.json

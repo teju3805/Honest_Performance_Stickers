@@ -21,6 +21,10 @@ hps — Honest Performance Stickers command-line tool.
 
     python hps.py info
         Versions, QAOA engine, and whether tuned settings are present.
+
+    python hps.py app [--port 8765]
+        Open HPS Studio, the graphical app, in your browser. It runs the
+        same solvers and writes the same stickers as `run`.
 """
 
 from __future__ import annotations
@@ -148,6 +152,12 @@ def cmd_predict(args):
         print(f"p = {p}: predicted best expected ratio {value:.3f}")
 
 
+def cmd_app(args):
+    sys.path.insert(0, str(ROOT / "app"))
+    from server import main as serve
+    serve(["--port", str(args.port)] + (["--no-browser"] if args.no_browser else []))
+
+
 def cmd_info(_args):
     from fast_qaoa import available_engine
     from sticker_v1 import SCHEMA_VERSION, _package_versions
@@ -179,6 +189,10 @@ def main(argv=None):
     b.set_defaults(func=lambda _a: __import__("fast_qaoa").main(["--build"]))
     i = sub.add_parser("info", help="environment summary")
     i.set_defaults(func=cmd_info)
+    a = sub.add_parser("app", help="open HPS Studio (the app) in your browser, with the real solvers")
+    a.add_argument("--port", type=int, default=8765)
+    a.add_argument("--no-browser", action="store_true")
+    a.set_defaults(func=cmd_app)
     args = parser.parse_args(argv)
     args.func(args)
 

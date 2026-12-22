@@ -72,16 +72,25 @@ HYBRIDQ_CHECK_SEEDS = {100, 105, 900, 901}
 
 
 def run_qaoa_chain(graph, optimizer, seed, start="random", optimizer_options=None,
-                   budget=QAOA_BUDGET, depths=(1, 2, 3), shots=OUTPUT_SAMPLES):
+                   budget=QAOA_BUDGET, depths=(1, 2, 3), shots=OUTPUT_SAMPLES,
+                   noise=0.0, keep_history=False):
     """
     Depths are chained (§3): p = 1 starts from the tuned starting strategy;
     with start="heuristic" (fixed-angle p = 1, then INTERP) each next depth
     starts from the INTERP extension of the previous depth's best angles,
     with start="random" every depth starts from fresh seeded random angles.
+
+    noise > 0 (used by the app, not the benchmark) optimises the noisy
+    density-matrix objective of noisy_dm.py and samples the 40 output cuts
+    from the noisy state. keep_history adds the per-evaluation values.
     """
     from fast_qaoa import MaxCutQAOA
     optimum = optimum_of(graph)
     simulator = MaxCutQAOA(graph)
+    noisy = None
+    if noise:
+        from noisy_dm import NoisyQAOA
+        noisy = NoisyQAOA(graph, float(noise))
     records, cumulative, previous = [], 0, None
     for p in depths:
         kwargs = dict(graph=graph, p=p, optimizer=optimizer, seed=int(seed) * 10 + p,
@@ -90,6 +99,8 @@ def run_qaoa_chain(graph, optimizer, seed, start="random", optimizer_options=Non
                       optimizer_options=optimizer_options,
                       hybridq_check=(None if HYBRIDQ_CHECK_SEEDS is None
                                      else int(seed) in HYBRIDQ_CHECK_SEEDS))
+        if noisy is not None:
+            kwargs["objective"] = noisy.expected_cut
         if start == "heuristic" and p == 1:
             kwargs["initial_strategy"] = "fixed_angle"
         elif start == "heuristic" and previous is not None:
@@ -102,16 +113,22 @@ def run_qaoa_chain(graph, optimizer, seed, start="random", optimizer_options=Non
         previous = result
         cumulative += result["objective_evaluations"]
         best_cut = result["best_sampled_cut"]
-        rec = _base(graph, "qaoa", seed, {
-            "optimizer": optimizer, "p": p, "start": start,
-            "options": optimizer_options or {}, "budget": budget,
-        })
+        best_bits = result.get("best_sampled_bitstring")
+        p_optimal = result["p_optimal"]
+        if noisy is not None:
+            best_cut, best_bits, p_optimal = _sample_noisy(noisy, result, shots, int(seed) * 10 + p + 7919)
+        config = {"optimizer": optimizer, "p": p, "start": start,
+                  "options": optimizer_options or {}, "budget": budget}
+        if noise:
+            config["noise"] = float(noise)
+        rec = _base(graph, "qaoa", seed, config)
         rec.update({
             "optimum": optimum,
             "success": bool(best_cut >= optimum - TOL),
             "m2": result["best_expected_cut"] / optimum,
             "m3": best_cut / optimum,
-            "p_optimal": result["p_optimal"],
+            "p_optimal": p_optimal,
+            "best_bitstring": best_bits,
             "evaluations": result["objective_evaluations"],
             "cumulative_evaluations": cumulative,
             "seconds": result["wall_runtime_seconds"],
@@ -122,8 +139,23 @@ def run_qaoa_chain(graph, optimizer, seed, start="random", optimizer_options=Non
                                for k, v in running_best_at(result["history"]).items()},
             "validator": result["validator"],
         })
+        if keep_history:
+            rec["history"] = [float(v) for v in result["history"]]
         records.append(rec)
     return records
+
+
+def _sample_noisy(model, result, shots, seed):
+    """Best of `shots` cuts sampled from the noisy final state, and P(optimal)."""
+    rho = model.density_matrix(np.atleast_1d(result["best_gammas"]), np.atleast_1d(result["best_betas"]))
+    probs = np.clip(np.real(np.diag(rho)), 0, None)
+    probs = probs / probs.sum()
+    cuts = model.cuts
+    idx = np.random.default_rng(seed).choice(len(probs), size=shots, p=probs)
+    best = int(idx[np.argmax(cuts[idx])])
+    bits = "".join(str((best >> (model.n - 1 - u)) & 1) for u in range(model.n))
+    p_opt = float(probs[cuts >= model.optimum - TOL].sum())
+    return float(cuts[best]), bits, p_opt
 
 
 # ---------------------------------------------------------- classical
@@ -152,6 +184,7 @@ def run_classical_config(graph, solver, seed, sweeps, max_temp, min_temp=0.1,
         "m3": float(result["best_cut"]) / optimum,
         "seconds": seconds,
         "sweeps_total": int(sweeps) * reads * chains,
+        "best_bitstring": result["best_result"].get("state"),
     })
     return rec
 
@@ -186,6 +219,7 @@ def run_baseline_config(graph, name, seed):
         "m2": (mean / optimum) if mean is not None else None,
         "m3": result["best_cut"] / optimum,
         "seconds": result["wall_runtime_seconds"],
+        "best_bitstring": result.get("best_bitstring"),
     })
     if name == "gw":
         rec["sdp_bound_ratio"] = result["sdp_bound"] / optimum
