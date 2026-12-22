@@ -1,39 +1,32 @@
 # HPS Studio — the Honest Performance Stickers app
 
-HPS Studio is the graphical front end of the project. Pick or draw a Max-Cut graph, run QAOA and the classical solvers on it, and get one Honest Performance Sticker per solver, with the A–G grade, the 95% interval, the best cut drawn on the graph, and QAOA's optimizer progress and final-state distribution. It also lets you browse the study's 2,520 stickers and check sticker files for tampering.
+HPS Studio is the project's desktop app. A five-step guided wizard takes you from a Max-Cut graph to finished, checkable stickers:
 
-It runs in two ways, with the same screens:
+1. **Graph** — pick one of the study's 280 graphs (or the 36 check graphs), generate one, open a G-set or CSV file, or draw your own (add nodes and edges, set weights, undo/redo). The inspector shows the exact optimum and, in the desktop app, the prediction model's estimate of p = 1 QAOA quality.
+2. **Solvers** — tick the classical solvers (simulated annealing, parallel tempering, Goemans–Williamson, local search, random cut) and add QAOA settings (optimizer, depth 1–5, noise per gate, tuned or random start, evaluation budget). Quick set-ups: depth 1-2-3, all optimizers, with and without noise. All settings are the study's frozen tuned ones.
+3. **Run** — one row per solver with live status, a progress bar and Stop.
+4. **Stickers** — the verdict in one sentence, a results table (grade, runs that found the optimum, 95% interval, per-sample quality, best of 40, time per run) and, for the selected row, its energy-label sticker plus the best cut drawn on the graph; for QAOA also the optimizer's progress and the final state's cut distribution.
+5. **Export** — choose what to save (a one-page run report for reviews, PNG/SVG sticker images, the checkable JSON files, printable labels, the graph file) and save it all into one new folder.
 
-| | Laptop app | Browser version (link) |
-|---|---|---|
-| Start | `python hps.py app` | open the shared link |
-| Solvers | the study's Python code: NASA PySA (SA, PT), fast QAOA engine cross-checked against NASA HybridQ, CVXPY (Goemans–Williamson), `noisy_dm.py` | the same algorithms rewritten in JavaScript (`app/web/js/engine.js`) |
-| QAOA optimizers | COBYLA, Nelder–Mead, SPSA, Adam | Nelder–Mead, SPSA, Adam (COBYLA has no JavaScript version) |
-| Limits | exact optimum 22 nodes, QAOA 20, noise 10 | exact optimum 20, QAOA 16, noise 9 |
-| Stickers | identical to `python hps.py run` | same format; provenance says `browser-js` |
+The sidebar also has **Past runs** (last 25, kept on this computer), **Study results** (the Semester VIII heatmap and findings), **Check a sticker** (tamper check, Python checker too) and **Help**.
 
-The page detects which mode it is in (it asks for `/api/health`) and shows it in the top-right badge.
+## Install it as an app (Mac and Windows)
 
-## Starting the laptop app
-
-From the project folder, with the same Python 3.10 environment as the rest of the project (see `START_HERE.md`):
+Once, from the project folder, in the project's Python environment (see `START_HERE.md`):
 
 ```
-python hps.py app
+pip install pywebview
+python hps.py install-app
 ```
 
-Your browser opens http://127.0.0.1:8765. The server uses the standard library only and listens on this computer only; nothing is sent anywhere. Stop it with Ctrl+C. Use `--port 9000` for another port, `--no-browser` to not open a tab.
+- **Mac:** adds **HPS Studio** to Applications (Launchpad, Spotlight). Open it like any app; right-click its Dock icon → Options → Keep in Dock.
+- **Windows:** adds **HPS Studio** to the Start menu and the Desktop.
 
-If the C kernel is built (`python hps.py build-kernel`, Linux/WSL/macOS), QAOA is about 10× faster at 20 nodes; without it the NumPy engine is used.
+It opens in its own window (the operating system's web view: WebKit on Mac, Edge WebView2 on Windows), with no browser or address bar. Behind it the study's own Python code runs on this computer only: NASA PySA (SA, PT), the fast QAOA engine cross-checked against NASA HybridQ, CVXPY (Goemans–Williamson), `noisy_dm.py` for noise. Saving uses the system's Save and folder dialogs. Run `install-app` again if you move the project folder. Startup problems on a Mac are written to `~/Library/Logs/HPS Studio.log`.
 
-## What each screen does
+Other ways to start it: `python hps.py desktop` (same window, from a terminal) or `python hps.py app` (in your web browser at http://127.0.0.1:8765).
 
-- **Test** — the graph editor. Get a graph from the dataset (the 280 study graphs plus the 36 check graphs, with exact optima), generate one (the study's families, plus cycle, grid, complete), upload a G-set text file or a CSV with `u,v[,w]` columns, or draw one: *Add node* (click), *Add edge* (drag from node to node), *Erase*, *Move* (drag nodes; click an edge to set its weight). Undo/redo (Ctrl+Z / Ctrl+Shift+Z), Tidy (re-layout), Save graph (G-set text). Pick solvers and any number of QAOA configurations (optimizer, depth 1–5, noise 0–0.05, tuned or random start, evaluation budget), runs per solver and first seed, then *Run and make stickers*. The laptop app also shows the prediction model's estimate of p = 1 QAOA quality for the graph.
-- **Stickers** — the result of the last run: a headline, one card per solver, success-probability bars with Wilson intervals, per-sample-quality bars, and the selected sticker as an energy label with the best cut drawn on the graph. For QAOA: expected cut at every objective evaluation (all depths) and the probability of each cut value in the final state. Download each sticker as PNG, SVG, printable HTML or JSON, copy the JSON, or *Download all* as a zip (JSON + HTML + SVG for every solver, the graph, and a README).
-- **Explore study** — the Semester VIII results: heatmap of every solver on every benchmark graph (success, per-sample quality or best-of-40), click a cell for its sticker and *Test this graph*; the verdict-flip test, the noise study, break-even gate speed and the large-graph p = 1 results.
-- **Check** — drop or paste sticker files (.json, or .jsonl with many). Each is checked against the v1 format and its fingerprint (SHA-256 of the content). In the laptop app the Python validator checks it too. *Try an edited one* shows a tampered study sticker being caught.
-- **History** — your last 25 runs, kept in this browser only. Open one again or load its graph.
-- **Learn** — how to read a sticker, what each number means, the solvers, and the two modes.
+Limits with the real solvers: exact optimum 22 nodes, QAOA 20, noise 10. If no Python service is behind the page (a plain web link), it falls back to the browser engine: JavaScript versions of the algorithms, no COBYLA, QAOA 16 nodes, noise 9, and its stickers say `browser-js` in their provenance.
 
 ## How the browser engine was checked
 
@@ -44,16 +37,20 @@ If the C kernel is built (`python hps.py build-kernel`, Linux/WSL/macOS), QAOA i
 - every solver produces stickers that pass `python hps.py validate`, and all 2,520 Python study stickers pass the JavaScript validator — so the fingerprint is computed identically in both languages;
 - an edited sticker is rejected.
 
-`tests/test_app_server.py` runs a small job through the laptop server (SA, random, noiseless and noisy QAOA) and checks every sticker and every reported best cut.
+`tests/test_desktop.py` checks the save dialogs and the Mac/Linux installers. `tests/test_app_server.py` runs a small job through the laptop server (SA, random, noiseless and noisy QAOA) and checks every sticker and every reported best cut.
 
 ## Files
 
 ```
-app/server.py          laptop server (standard library), started by `python hps.py app`
+desktop/hps_desktop.py desktop window (pywebview) + native save dialogs, `python hps.py desktop`
+desktop/install.py     `python hps.py install-app`: Mac .app bundle, Windows shortcuts, Linux launcher
+desktop/icon.*         app icon (png, icns, ico)
+app/server.py          local solver service (standard library); also `python hps.py app`
 app/build_data.py      builds app/web/data/*.json from the repository
 app/web/index.html     the app
 app/web/css/app.css
-app/web/js/app.js      screens and state
+app/web/js/app.js      the wizard and other screens
+app/web/js/report.js   one-page run report
 app/web/js/engine.js   browser solvers (also used by the tests in Node)
 app/web/js/sticker.js  sticker format v1 in JavaScript, Python-compatible fingerprint
 app/web/js/runner.js   picks the laptop server or the browser worker

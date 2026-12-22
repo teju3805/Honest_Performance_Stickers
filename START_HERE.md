@@ -19,9 +19,9 @@ Details and every other finding are in `docs/RESULTS.md`.
 
 ## 2. The app: HPS Studio
 
-`python hps.py app` (after the setup below) opens the app in your browser: draw or pick a graph, run QAOA and the
-classical solvers with the real study code, and get stickers you can download. A browser-only version also runs
-from a link. Full guide: `docs/APP.md`.
+After the setup below, run `pip install pywebview` and `python hps.py install-app` once: HPS Studio then opens
+from Applications (Mac) or the Start menu (Windows) like any other app. It walks you through five steps (graph,
+solvers, run, stickers, export) using the real study code. Full guide: `docs/APP.md`.
 
 ## 3. Run it yourself (about 15 minutes to set up)
 

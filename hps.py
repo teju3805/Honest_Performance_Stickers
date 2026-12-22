@@ -22,9 +22,16 @@ hps — Honest Performance Stickers command-line tool.
     python hps.py info
         Versions, QAOA engine, and whether tuned settings are present.
 
+    python hps.py install-app
+        Add HPS Studio, the desktop app, to Applications (Mac) or the Start
+        menu and Desktop (Windows). Then open it like any other app.
+
+    python hps.py desktop
+        Open HPS Studio in its own window from the terminal.
+
     python hps.py app [--port 8765]
-        Open HPS Studio, the graphical app, in your browser. It runs the
-        same solvers and writes the same stickers as `run`.
+        Open HPS Studio in your web browser instead. Same solvers and
+        stickers as `run`.
 """
 
 from __future__ import annotations
@@ -193,6 +200,10 @@ def main(argv=None):
     a.add_argument("--port", type=int, default=8765)
     a.add_argument("--no-browser", action="store_true")
     a.set_defaults(func=cmd_app)
+    d = sub.add_parser("desktop", help="open HPS Studio in its own window (needs pywebview)")
+    d.set_defaults(func=lambda _a: __import__("runpy").run_path(str(ROOT / "desktop" / "hps_desktop.py"), run_name="__main__"))
+    ia = sub.add_parser("install-app", help="add HPS Studio to Applications (Mac) or the Start menu (Windows)")
+    ia.set_defaults(func=lambda _a: __import__("runpy").run_path(str(ROOT / "desktop" / "install.py"), run_name="__main__"))
     args = parser.parse_args(argv)
     args.func(args)
 

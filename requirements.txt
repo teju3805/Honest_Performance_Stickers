@@ -20,3 +20,4 @@ cvxpy
 scikit-learn
 matplotlib
 pytest
+pywebview>=5   # HPS Studio desktop window
