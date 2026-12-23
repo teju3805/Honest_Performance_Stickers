@@ -55,7 +55,7 @@ def grade(success_probability: float) -> str:
 
 def _package_versions():
     out = {}
-    for name in ("numpy", "scipy", "networkx", "hybridq", "pysa", "cvxpy"):
+    for name in ("numpy", "scipy", "networkx", "hybridq", "pysa", "cvxpy", "clarabel"):
         try:
             out[name] = metadata.version(name)
         except metadata.PackageNotFoundError:
@@ -71,7 +71,8 @@ def provenance(seeds) -> dict:
         dirty = bool(subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"],
                                     cwd=root, capture_output=True, text=True).stdout.strip())
     except (OSError, subprocess.CalledProcessError):
-        commit, dirty = None, None
+        built = root / "BUILD_COMMIT"   # written by deploy/build_web.py
+        commit, dirty = (built.read_text().strip(), False) if built.exists() else (None, None)
     try:
         from fast_qaoa import available_engine
         engine = available_engine()

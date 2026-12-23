@@ -1,10 +1,26 @@
-// One interface for both engines: the laptop server (real Python solvers)
-// and the browser worker (JavaScript solvers). detectMode() picks one.
+// One interface for three engines: the desktop app's server and the website's
+// cloud functions (both run the real Python solvers), and the browser worker
+// (JavaScript solvers). detectMode() picks one.
 import { makeSticker } from "./sticker.js";
 
 export const APP_VERSION = "1.0.0";
 
+const onThisComputer = () => ["127.0.0.1", "localhost"].includes(location.hostname);
+
 export async function detectMode() {
+  if (location.protocol === "https:" || !onThisComputer()) {
+    try {
+      // written by deploy/build_web.py; only the website has it
+      const r = await fetch("data/cloud.json", { cache: "no-store" });
+      if (r.ok) {
+        const info = await r.json();
+        if (info.mode === "cloud") {
+          fetch("api/health?warm=1").catch(() => {});   // wake the solvers while the visitor picks a graph
+          return info;
+        }
+      }
+    } catch { /* not the website */ }
+  }
   if (location.protocol === "http:" || location.protocol === "https:") {
     try {
       const ctl = new AbortController();
@@ -23,7 +39,7 @@ export async function detectMode() {
 // Starts a job. handlers: onStatus(text), onProgress(done,total,text), onOptimum(o),
 // onResult({key, entry, records, sticker, detail}), onDone(), onError(msg).
 export function startJob(info, spec, h) {
-  return info.mode === "laptop" ? laptopJob(spec, h) : browserJob(spec, h);
+  return info.mode === "laptop" ? laptopJob(spec, h) : info.mode === "cloud" ? cloudJob(spec, h) : browserJob(spec, h);
 }
 
 function browserJob(spec, h) {
@@ -75,6 +91,53 @@ function laptopJob(spec, h) {
   return { cancel: () => { if (id) fetch(`api/jobs/${id}/cancel`, { method: "POST" }); } };
 }
 
+// The website keeps nothing between requests: ask for a few runs at a time,
+// then hand the finished runs back to be turned into the sticker.
+async function cloudCall(op, body, signal) {
+  for (let attempt = 0; ; attempt++) {
+    let r = null, v = null;
+    try {
+      r = await fetch(`api/${op}`, { method: "POST", signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      v = await r.json();
+    } catch (e) {
+      if (signal?.aborted) throw e;
+    }
+    if (r?.ok && v) return v;
+    if (r && r.status === 400 && v?.error) throw new Error(v.error);
+    if (r?.status === 504 || attempt >= 1) {
+      throw new Error(r?.status === 504
+        ? "This setting took longer than the website allows. Try a smaller graph or fewer evaluations, or use the desktop app."
+        : v?.error || "Could not reach the online solvers. Check your internet connection and run again.");
+    }
+    await new Promise((ok) => setTimeout(ok, 1200));
+  }
+}
+
+function cloudJob(spec, h) {
+  const ctl = new AbortController(), total = spec.solvers.length * spec.runs;
+  (async () => {
+    let done = 0, optimum = null;
+    h.onStatus("Waking the online solvers…");
+    for (const entry of spec.solvers) {
+      let seeds = Array.from({ length: spec.runs }, (_, i) => spec.seed + i), raw = [], source = "";
+      while (seeds.length) {
+        h.onProgress(done, total, `${entry.solver} · run ${raw.length + 1} of ${spec.runs}`);
+        const v = await cloudCall("run", { graph: spec.graph, entry, seeds }, ctl.signal);
+        if (!v.raw?.length) throw new Error("The online solver sent nothing back. Run it again.");
+        if (!optimum) { optimum = v.optimum; h.onOptimum(optimum); }
+        raw = raw.concat(v.raw); source = v.source; done += v.raw.length;
+        seeds = seeds.slice(v.raw.length);
+      }
+      const res = await cloudCall("sticker", { graph: spec.graph, entry, raw, source }, ctl.signal);
+      const extra = qaoaDetail(res.records);
+      h.onResult({ ...res, detail: res.detail || extra ? { ...(extra || {}), ...(res.detail || {}) } : null });
+    }
+    h.onProgress(total, total, "finished");
+    h.onDone();
+  })().catch((e) => { if (ctl.signal.aborted) h.onCancelled(); else h.onError(e.message); });
+  return { cancel: () => ctl.abort() };
+}
+
 function qaoaDetail(records) {
   const last = records.at(-1);
   if (!last || last.solver !== "qaoa") return null;
@@ -95,7 +158,7 @@ function browserProvenance() {
 }
 
 export async function validateOnServer(info, text) {
-  if (info.mode !== "laptop") return null;
+  if (info.mode === "browser") return null;
   try {
     const r = await fetch("api/validate", { method: "POST", body: text });
     return (await r.json()).results;
@@ -103,7 +166,7 @@ export async function validateOnServer(info, text) {
 }
 
 export async function predictOnServer(info, graph) {
-  if (info.mode !== "laptop" || !info.predict_model) return null;
+  if (info.mode === "browser" || !info.predict_model) return null;
   try {
     const r = await fetch("api/predict", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(graph) });
     const v = await r.json();

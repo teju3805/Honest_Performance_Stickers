@@ -162,6 +162,35 @@ def fit():
     print("wrote", MODEL, REPORT)
 
 
+TREES = Path(__file__).resolve().parent / "results" / "study" / "predict_trees.json"
+
+
+def export_trees():
+    """Write the fitted trees as plain numbers, so predicting needs no scikit-learn."""
+    models = pickle.loads(MODEL.read_bytes())["models"]
+    out = {}
+    for p, m in models.items():
+        out[str(p)] = {"base": float(np.ravel(m.init_.constant_)[0]), "rate": m.learning_rate, "trees": [
+            [t.tree_.feature.tolist(), t.tree_.threshold.tolist(), t.tree_.children_left.tolist(),
+             t.tree_.children_right.tolist(), t.tree_.value.ravel().tolist()] for t in m.estimators_.ravel()]}
+    TREES.write_text(json.dumps(out, separators=(",", ":")))
+
+
+def predict_trees(graph) -> dict:
+    values = features(graph)
+    x = [float(np.float32(values[f])) for f in FEATURES]   # scikit-learn compares in float32
+    result = {}
+    for p, m in json.loads(TREES.read_text()).items():
+        total = m["base"]
+        for feature, threshold, left, right, value in m["trees"]:
+            node = 0
+            while left[node] != -1:
+                node = left[node] if x[feature[node]] <= threshold[node] else right[node]
+            total += m["rate"] * value[node]
+        result[int(p)] = float(total)
+    return result
+
+
 _BUNDLE = None
 
 

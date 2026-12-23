@@ -34,6 +34,9 @@ const QCOLORS = ["#ff9500", "#af52de", "#ff2d55", "#a2845e", "#30b0c7", "#34c759
 const OPT = { COBYLA: "COBYLA", "NELDER-MEAD": "Nelder–Mead", SPSA: "SPSA", ADAM: "Adam" };
 const FAM = { er25: "Sparse random", er50: "Random", er75: "Dense random", reg3: "3-regular", cycle: "Cycle", grid: "Grid", complete: "Complete", custom: "Drawn by hand", uploaded: "From a file", pm1: "±1 weighted", er: "Random" };
 
+// the desktop app and the website both run the real Python solvers
+const realSolvers = () => ["laptop", "cloud"].includes(state.info.mode);
+
 const state = {
   info: { mode: "starting", limits: E.LIMITS }, desktop: null, dl: null,
   dataset: null, graph: null, pos: [], optimum: null, prediction: null, src: "dataset",
@@ -64,8 +67,8 @@ function boot() {
 
   detectMode().then((info) => {
     state.info = info;
-    const laptop = info.mode === "laptop";
-    $("engine").className = `engine ${info.mode}`;
+    const laptop = realSolvers();
+    $("engine").className = `engine ${laptop ? "laptop" : info.mode}`;
     $("engine-text").textContent = laptop ? "Real solvers · NASA PySA, HybridQ" : "Browser engine";
     if (laptop && !store.get("hps-prefs-v1", null)?.qaoa) state.qaoa = [{ optimizer: "COBYLA", depth: 2, noise: 0, start: "heuristic", budget: 100 }];
     if (!laptop) state.qaoa.forEach((q) => { if (q.optimizer === "COBYLA") q.optimizer = "ADAM"; });
@@ -247,7 +250,7 @@ function updateFacts() {
 }
 async function updatePrediction() {
   const g = state.graph;
-  if (!g || !g.edges.length || state.info.mode !== "laptop" || E.isWeighted(g)) return;
+  if (!g || !g.edges.length || !realSolvers() || E.isWeighted(g)) return;
   const p = await predictOnServer(state.info, g);
   if (p && state.graph === g) { state.prediction = p; updateFacts(); }
 }
@@ -267,8 +270,8 @@ function bindSolvers() {
   $("runs").addEventListener("input", () => { state.runs = Math.max(1, Math.min(30, Number($("runs").value) || 10)); savePrefs(); renderSummary(); });
   $("seed").addEventListener("input", () => { state.seed = Math.max(0, Number($("seed").value) || 0); savePrefs(); });
 }
-const optimizers = () => (state.info.mode === "laptop" ? ["COBYLA", "NELDER-MEAD", "SPSA", "ADAM"] : ["NELDER-MEAD", "SPSA", "ADAM"]);
-const defOpt = () => (state.info.mode === "laptop" ? "COBYLA" : "ADAM");
+const optimizers = () => (realSolvers() ? ["COBYLA", "NELDER-MEAD", "SPSA", "ADAM"] : ["NELDER-MEAD", "SPSA", "ADAM"]);
+const defOpt = () => (realSolvers() ? "COBYLA" : "ADAM");
 function renderSolvers() {
   $("classical").innerHTML = Object.entries(SOLVERS).map(([k, m]) => `<label class="racer" style="--c:${m.color}" title="${m.cfg}"><input type="checkbox" data-solver="${k}" ${state.classical[k] ? "checked" : ""}><svg viewBox="0 0 32 32" aria-hidden="true">${ICON[k]}</svg><b>${m.label}</b><small>${m.sub}</small></label>`).join("");
   $("classical").querySelectorAll("input").forEach((i) => i.addEventListener("change", () => { state.classical[i.dataset.solver] = i.checked; savePrefs(); renderSummary(); renderFooter(); }));
@@ -292,7 +295,7 @@ ${warn ? `<p class="warn">${warn}</p>` : ""}</div>`;
     savePrefs(); renderSolvers();
   }));
   $("qlist").querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () => { state.qaoa.splice(Number(b.dataset.del), 1); savePrefs(); renderSolvers(); }));
-  if (state.info.mode !== "laptop") $("qlist").insertAdjacentHTML("beforeend", `<p class="mute small" style="margin:8px 0 0">COBYLA runs in the desktop app (it needs SciPy).</p>`);
+  if (!realSolvers()) $("qlist").insertAdjacentHTML("beforeend", `<p class="mute small" style="margin:8px 0 0">COBYLA runs in the desktop app (it needs SciPy).</p>`);
   renderSummary(); renderFooter(); renderStepper();
 }
 function entries() {
@@ -305,13 +308,13 @@ function solverBlock() {
   const es = entries(), L = state.info.limits || E.LIMITS, n = state.graph?.n || 0;
   if (!es.length) return "Pick at least one solver.";
   const qs = es.filter((e) => e.solver === "qaoa");
-  if (qs.length && n > L.qaoa) return `QAOA needs ${L.qaoa} nodes or fewer${state.info.mode === "browser" ? " in the browser engine" : ""}. Remove the QAOA settings or choose a smaller graph.`;
+  if (qs.length && n > L.qaoa) return `QAOA needs ${L.qaoa} nodes or fewer${state.info.mode === "browser" ? " in the browser engine" : state.info.mode === "cloud" ? " on the website" : ""}. Remove the QAOA settings or choose a smaller graph.`;
   if (qs.some((q) => q.noise) && n > L.noisy) return `Noise simulation needs ${L.noisy} nodes or fewer. Set noise to None or choose a smaller graph.`;
   return "";
 }
 function estimate() {
   const g = state.graph, es = entries(); if (!g) return 0;
-  const laptop = state.info.mode === "laptop";
+  const laptop = realSolvers();
   let s = 0;
   for (const e of es) {
     if (e.solver === "qaoa") {
@@ -319,7 +322,7 @@ function estimate() {
       s += ev * (e.noise ? (4 ** g.n) * (g.n + 3 * g.edges.length) * 6e-9 : per);
     } else s += { sa: laptop ? 0.3 : 0.05, pt: 0.05, gw: laptop ? 0.01 : 0.002, local_search: 0.001, random: 0.0005 }[e.solver] * (g.n / 10);
   }
-  return s * state.runs;
+  return s * state.runs + (state.info.mode === "cloud" ? es.length : 0);   // about a second of travel each
 }
 const fmtDur = (s) => (s < 2 ? "a few seconds" : s < 90 ? `about ${Math.round(s)} s` : `about ${Math.round(s / 60)} min`);
 function renderSummary() {
@@ -446,7 +449,7 @@ function renderStickers() {
   const run = state.run; if (!run?.results.length) return;
   const g = run.graph, opt = run.optimum?.value ?? run.results[0].sticker.instance.optimum;
   const best = [...run.results].sort((a, b) => b.sticker.success.probability - a.sticker.success.probability)[0];
-  $("verdict").innerHTML = `<span class="gb" style="background:${S.GRADE_COLOURS[best.sticker.grade]};width:44px;height:44px;font-size:24px;border-radius:10px;flex:none">${best.sticker.grade}</span><div><div class="big">${esc(verdictText(run))}</div><div class="sub">${esc(g.name)} · ${g.n} nodes · ${g.edges.length} edges · exact optimum ${+opt} · ${run.mode === "laptop" ? "real solvers" : "browser engine"} · ${esc(run.created)}</div></div>`;
+  $("verdict").innerHTML = `<span class="gb" style="background:${S.GRADE_COLOURS[best.sticker.grade]};width:44px;height:44px;font-size:24px;border-radius:10px;flex:none">${best.sticker.grade}</span><div><div class="big">${esc(verdictText(run))}</div><div class="sub">${esc(g.name)} · ${g.n} nodes · ${g.edges.length} edges · exact optimum ${+opt} · ${run.mode !== "browser" ? "real solvers" : "browser engine"} · ${esc(run.created)}</div></div>`;
   $("rtable").tBodies[0].innerHTML = run.results.map((r, i) => {
     const s = r.sticker, su = s.success;
     return `<tr class="click" tabindex="0" data-i="${i}" aria-selected="${i === state.sel}"><td><span class="gb" style="background:${S.GRADE_COLOURS[s.grade]}">${s.grade}</span></td><td><span class="dot" style="background:${colorOf(r)}"></span>${esc(r.entry.label)}</td><td class="r">${su.successes}/${s.runs}</td>
@@ -555,7 +558,7 @@ function bindHistory() {
 }
 function renderHistory() {
   const h = store.get("hps-history-v1", []);
-  $("htable").tBodies[0].innerHTML = h.length ? h.map((r) => `<tr><td>${esc(r.created)}</td><td>${esc(r.graph.name)} <span class="mute">· ${r.graph.n} nodes · ${r.mode === "laptop" ? "real solvers" : "browser"}</span></td>
+  $("htable").tBodies[0].innerHTML = h.length ? h.map((r) => `<tr><td>${esc(r.created)}</td><td>${esc(r.graph.name)} <span class="mute">· ${r.graph.n} nodes · ${r.mode === "laptop" || r.mode === "cloud" ? "real solvers" : "browser"}</span></td>
 <td><div class="chips">${r.results.map((x) => `<span style="background:${S.GRADE_COLOURS[x.sticker.grade]}" title="${esc(x.entry.label)}">${x.sticker.grade} ${esc(x.entry.label.replace("QAOA · ", "Q ").replace("Simulated annealing", "SA").replace("Parallel tempering", "PT").replace("Goemans–Williamson", "GW").slice(0, 22))}</span>`).join("")}</div></td>
 <td class="r"><button class="btn sm" type="button" data-act="open" data-id="${r.id}">Open</button> <button class="btn sm" type="button" data-act="graph" data-id="${r.id}">Use graph</button> <button class="link danger" type="button" data-act="del" data-id="${r.id}">Delete</button></td></tr>`).join("") : `<tr><td colspan="4" class="mute" style="padding:24px">No runs yet. Start one from New test.</td></tr>`;
 }
@@ -651,7 +654,7 @@ async function checkTexts(items) {
     const parts = it.name.endsWith(".jsonl") || (/^\s*\{/.test(it.text) && /\}\s*\n\s*\{/.test(it.text)) ? it.text.split("\n").filter((l) => l.trim()).map((l, i) => ({ name: `${it.name} line ${i + 1}`, text: l })) : [it];
     for (const p of parts) all.push({ ...p, ...(await S.validateText(p.text)) });
   }
-  const server = state.info.mode === "laptop" && all.length <= 5000 ? await validateOnServer(state.info, all.map((a) => a.text.replace(/\n\s*/g, " ")).join("\n")) : null;
+  const server = realSolvers() && all.length <= 5000 ? await validateOnServer(state.info, all.map((a) => a.text.replace(/\n\s*/g, " ")).join("\n")) : null;
   const bad = all.filter((a) => a.problems.length);
   if (all.length === 1) {
     const a = all[0], ok = !a.problems.length, sp = server?.[0];
@@ -673,14 +676,14 @@ function renderHelp() {
     ...Object.values(SOLVERS).map((m) => [m.label, `${m.sub}. ${m.cfg}.`]),
   ];
   $("l-solvers").innerHTML = info.map(([t, d]) => `<div><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join("");
-  $("about").textContent = `HPS Studio ${APP_VERSION}. In the desktop app every run uses the study's own Python code (NASA PySA for annealing and tempering, the fast QAOA engine cross-checked against NASA HybridQ, CVXPY for Goemans–Williamson), so its stickers are identical to python hps.py run.`;
+  $("about").textContent = `HPS Studio ${APP_VERSION}. In the desktop app and on the website every run uses the study's own Python code (NASA PySA for annealing and tempering, the fast QAOA engine cross-checked against NASA HybridQ, Clarabel for Goemans–Williamson).`;
 }
 function showEngine() {
   const i = state.info;
-  $("m-title").textContent = i.mode === "laptop" ? "Real solvers" : "Browser engine";
-  $("m-body").innerHTML = i.mode === "laptop" ? `<p>Runs use the study's own Python code on this computer.</p><ul>
+  $("m-title").textContent = realSolvers() ? "Real solvers" : "Browser engine";
+  $("m-body").innerHTML = realSolvers() ? `<p>Runs use the study's own Python code ${i.mode === "cloud" ? "on a cloud server. Its timings vary more than on one computer; for timing work use the desktop app" : "on this computer"}.</p><ul>
 <li>Simulated annealing and parallel tempering: NASA PySA ${esc(i.packages?.pysa || "")}</li><li>QAOA: ${esc(i.qaoa_engine === "c" ? "C engine" : "NumPy engine")}, cross-checked against NASA HybridQ ${esc(i.packages?.hybridq || "")}</li>
-<li>Goemans–Williamson: CVXPY ${esc(i.packages?.cvxpy || "")}</li><li>Limits: exact optimum ${i.limits.exact} nodes, QAOA ${i.limits.qaoa}, noise ${i.limits.noisy}</li><li>Python ${esc(i.python)} · ${esc(i.machine)}</li></ul>`
+<li>Goemans–Williamson: ${i.packages?.cvxpy ? `CVXPY ${esc(i.packages.cvxpy)}` : `Clarabel ${esc(i.packages?.clarabel || "")}`}</li><li>Limits: exact optimum ${i.limits.exact} nodes, QAOA ${i.limits.qaoa}, noise ${i.limits.noisy}</li><li>Python ${esc(i.python)} · ${esc(i.machine)}</li></ul>`
     : `<p>No local solver service was found, so runs use JavaScript versions of the study's algorithms, checked against the Python code. COBYLA is not available; QAOA is limited to 16 nodes and noise to 9.</p><p>For study-grade stickers, open the HPS Studio desktop app.</p>`;
   $("dlg-engine").showModal();
 }

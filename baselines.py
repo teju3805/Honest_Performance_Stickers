@@ -102,23 +102,54 @@ def local_search(graph: Graph, restarts: int = 40, seed: int = 0) -> dict:
     })
 
 
+def _sdp_clarabel(weights):
+    """The same Max-Cut SDP given straight to Clarabel, the solver CVXPY uses here."""
+    import clarabel
+    from scipy import sparse
+
+    n = len(weights)
+    cols, rows = np.tril_indices(n)          # upper triangle, column by column
+    m = len(rows)
+    diagonal = rows == cols
+    cost = np.where(diagonal, 0.25, 0.5 / np.sqrt(2)) * weights[rows, cols]
+    pick = sparse.csc_matrix((np.ones(n), (np.arange(n), np.flatnonzero(diagonal))), shape=(n, m))
+    A = sparse.vstack([pick, -sparse.identity(m)], format="csc")
+    b = np.concatenate([np.ones(n), np.zeros(m)])
+    settings = clarabel.DefaultSettings()
+    settings.verbose = False
+    solution = clarabel.DefaultSolver(sparse.csc_matrix((m, m)), cost, A, b,
+                                      [clarabel.ZeroConeT(n), clarabel.PSDTriangleConeT(n)], settings).solve()
+    status = str(solution.status)
+    if "Solved" not in status:
+        raise RuntimeError(f"SDP failed: {status}")
+    x = np.asarray(solution.x)
+    gram = np.zeros((n, n))
+    gram[rows, cols] = np.where(diagonal, x, x / np.sqrt(2))
+    gram = gram + gram.T - np.diag(np.diag(gram))
+    return gram, float(0.25 * weights.sum() - cost @ x), status
+
+
 def goemans_williamson(graph: Graph, rounds: int = 40, seed: int = 0,
                        solver: str | None = None) -> dict:
     """SDP relaxation + random hyperplane rounding. Returns the SDP bound too."""
-    import cvxpy as cp
-
     start = time.perf_counter()
     weights = _adjacency(graph)
     n = graph.n
-    X = cp.Variable((n, n), PSD=True)
-    objective = cp.Maximize(0.25 * cp.sum(cp.multiply(weights, 1 - X)))
-    problem = cp.Problem(objective, [cp.diag(X) == 1])
-    problem.solve(solver=solver or ("CLARABEL" if n <= 300 else "SCS"))
+    try:
+        import cvxpy as cp
+    except ImportError:  # the web deployment leaves CVXPY out to stay small
+        gram, bound, status = _sdp_clarabel(weights)
+    else:
+        X = cp.Variable((n, n), PSD=True)
+        objective = cp.Maximize(0.25 * cp.sum(cp.multiply(weights, 1 - X)))
+        problem = cp.Problem(objective, [cp.diag(X) == 1])
+        problem.solve(solver=solver or ("CLARABEL" if n <= 300 else "SCS"))
+        if X.value is None:
+            raise RuntimeError(f"SDP failed: {problem.status}")
+        gram, bound, status = X.value, float(problem.value), problem.status
     sdp_seconds = time.perf_counter() - start
-    if X.value is None:
-        raise RuntimeError(f"SDP failed: {problem.status}")
 
-    eigenvalues, eigenvectors = np.linalg.eigh((X.value + X.value.T) / 2)
+    eigenvalues, eigenvectors = np.linalg.eigh((gram + gram.T) / 2)
     vectors = eigenvectors * np.sqrt(np.clip(eigenvalues, 0, None))
     rng = np.random.default_rng(seed)
     planes = rng.standard_normal((rounds, n))
@@ -128,8 +159,8 @@ def goemans_williamson(graph: Graph, rounds: int = 40, seed: int = 0,
     best = spins_all[int(np.argmax(cuts))]
     return _finish(graph, "gw", best, start, {
         "rounds": rounds,
-        "sdp_bound": float(problem.value),
-        "sdp_status": problem.status,
+        "sdp_bound": bound,
+        "sdp_status": status,
         "sdp_seconds": sdp_seconds,
         "mean_rounded_cut": float(cuts.mean()),
     })

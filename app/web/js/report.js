@@ -37,7 +37,7 @@ export function verdictText(run) {
 export function reportHTML(run, { bestBits } = {}) {
   const g = run.graph, res = run.results, opt = run.optimum?.value ?? res[0]?.sticker.instance.optimum;
   const prov = res[0]?.sticker.provenance || {};
-  const engine = run.mode === "laptop" ? "the study's Python code (NASA PySA, HybridQ-checked QAOA, CVXPY)" : "the browser engine (JavaScript versions of the study's algorithms)";
+  const engine = run.mode !== "browser" ? "the study's Python code (NASA PySA, HybridQ-checked QAOA, Clarabel for Goemans–Williamson)" : "the browser engine (JavaScript versions of the study's algorithms)";
   const rows = res.map((r) => {
     const s = r.sticker;
     return `<tr><td><span class="g" style="background:${GRADE_COLOURS[s.grade]}">${s.grade}</span></td><td>${esc(r.entry.label)}</td><td class="r">${s.success.successes}/${s.runs}</td><td class="r">${pct(s.success.wilson95[0])}–${pct(s.success.wilson95[1])}</td><td class="r">${f3(s.quality.per_sample_ratio)}</td><td class="r">${f3(s.quality.best_of_40_ratio)}</td><td class="r">${esc(fmtSecs(s.cost.seconds_per_run))}</td><td class="fp">${esc(s.fingerprint)}</td></tr>`;
@@ -67,7 +67,7 @@ svg.g2{width:100%;height:auto;background:#fafafc;border-radius:8px}
 <p class="meta">${esc(g.name)} · ${g.n} nodes · ${g.edges.length} edges · exact optimum ${+opt} · ${esc(run.created)}</p>
 <p class="verdict">${esc(verdictText(run))}</p>
 <div class="top">
-<div><dl class="facts"><dt>Graph</dt><dd>${esc(g.name)}</dd><dt>Nodes / edges</dt><dd>${g.n} / ${g.edges.length}</dd><dt>Exact optimum</dt><dd>${+opt} (checked by brute force)</dd><dt>Runs per solver</dt><dd>${res[0]?.sticker.runs ?? "—"} (seeds ${esc((prov.seeds || []).join(", "))})</dd><dt>Engine</dt><dd>${run.mode === "laptop" ? "study code" : "browser engine"}</dd></dl>
+<div><dl class="facts"><dt>Graph</dt><dd>${esc(g.name)}</dd><dt>Nodes / edges</dt><dd>${g.n} / ${g.edges.length}</dd><dt>Exact optimum</dt><dd>${+opt} (checked by brute force)</dd><dt>Runs per solver</dt><dd>${res[0]?.sticker.runs ?? "—"} (seeds ${esc((prov.seeds || []).join(", "))})</dd><dt>Engine</dt><dd>${run.mode === "laptop" ? "study code" : run.mode === "cloud" ? "study code, on the website" : "browser engine"}</dd></dl>
 <p class="small">Success means the best of the 40 cuts a solver returns in one run equals the exact optimum. Grades: A ≥ 95%, B ≥ 75%, C ≥ 50%, D ≥ 25%, E ≥ 5%, F above 0, G never.</p></div>
 <div>${bestBits ? graphSVG(g, run.pos, bestBits).replace("<svg ", '<svg class="g2" ') : ""}<p class="small">Best cut found by any solver: blue and orange are the two sides; solid edges are cut.</p></div>
 </div>

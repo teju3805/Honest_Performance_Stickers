@@ -82,7 +82,7 @@ def bits_list(b):
 def info():
     from importlib import metadata
     pk = {}
-    for name in ("numpy", "scipy", "networkx", "hybridq", "pysa", "cvxpy", "scikit-learn"):
+    for name in ("numpy", "scipy", "networkx", "hybridq", "pysa", "cvxpy", "clarabel", "scikit-learn"):
         try:
             pk[name] = metadata.version(name)
         except metadata.PackageNotFoundError:
@@ -101,77 +101,116 @@ def info():
 
 
 # ------------------------------------------------------------------ jobs
-def run_job(job):
+# The desktop app runs a whole job in one go. The web version (deploy/api/solver.py)
+# calls the same three steps - prepare, run_one, finish_entry - one request at a time.
+def prepare(graph_spec):
+    """Build the graph and find its exact optimum, which every run is judged against."""
     import numpy as np
     from fast_qaoa import cut_table, index_to_bitstring
-    from sticker_v1 import make_sticker, validate
-    from study_runs import run_baseline_config, run_classical_config, run_qaoa_chain
-
-    spec = job["spec"]
-    g = make_graph(spec["graph"])
+    g = make_graph(graph_spec)
     if g.n > LIMITS["exact"]:
         raise ValueError(f"{g.n} nodes: the exact optimum (needed to judge success) is limited to {LIMITS['exact']} nodes.")
-    job["status"] = "finding the exact optimum"
     cuts = cut_table(g)
     best = int(np.argmax(cuts))
     g.meta["optimum"] = float(cuts[best])
-    job["optimum"] = {"value": float(cuts[best]), "bitstring": bits_list(index_to_bitstring(best, g.n))}
-    del cuts
+    return g, {"value": float(cuts[best]), "bitstring": bits_list(index_to_bitstring(best, g.n))}
+
+
+def check_entry(g, entry):
+    solver = entry["solver"]
+    if solver not in SOLVERS:
+        raise ValueError(f"unknown solver {solver}")
+    if solver == "qaoa":
+        opt = entry.get("optimizer", "COBYLA")
+        if opt not in OPTIMIZERS:
+            raise ValueError(f"unknown optimizer {opt}")
+        if g.n > LIMITS["qaoa"]:
+            raise ValueError(f"QAOA simulation is limited to {LIMITS['qaoa']} nodes.")
+        if float(entry.get("noise", 0) or 0) and g.n > LIMITS["noisy"]:
+            raise ValueError(f"Noisy QAOA is limited to {LIMITS['noisy']} nodes.")
+
+
+_WARM = set()
+
+
+def warm_up(solver):
+    """PySA compiles itself on first use. Do that on a toy graph so it is never timed."""
+    if solver not in ("sa", "pt") or solver in _WARM:
+        return
+    from study_runs import run_classical_config
+    toy = make_graph({"n": 3, "edges": [[0, 1], [1, 2]], "name": "warm-up"})
+    toy.meta["optimum"] = 2.0
+    run_classical_config(toy, solver, 0, 60, 2.0)
+    _WARM.add(solver)
+
+
+def run_one(g, entry, seed):
+    """One run of one solver. Returns (record, where its settings came from)."""
+    from study_runs import run_baseline_config, run_classical_config, run_qaoa_chain
+    solver = entry["solver"]
+    if solver == "qaoa":
+        opt = entry.get("optimizer", "COBYLA")
+        cfg, source = tuned("qaoa", opt)
+        options = {**cfg.get("options", {}), **(entry.get("options") or {})}
+        chain = run_qaoa_chain(g, opt, seed, start=entry.get("start", cfg.get("start", "heuristic")),
+                               optimizer_options=options, budget=int(entry.get("budget", 100)),
+                               depths=tuple(range(1, int(entry.get("depth", 1)) + 1)),
+                               noise=float(entry.get("noise", 0) or 0), keep_history=True)
+        rec = chain[-1]
+        rec["chain"] = [{"p": r["config"]["p"], "m2": r["m2"], "evaluations": r["evaluations"]} for r in chain]
+        rec["history_all"] = [v for r in chain for v in r.get("history", [])]
+    elif solver in ("sa", "pt"):
+        cfg, source = tuned(solver)
+        cfg = {**cfg, **(entry.get("config") or {})}
+        warm_up(solver)
+        rec = run_classical_config(g, solver, seed, int(cfg["sweeps"]), float(cfg["max_temp"]),
+                                   float(cfg.get("min_temp", 0.1)))
+    else:
+        source = "fixed baseline settings"
+        rec = run_baseline_config(g, solver, seed)
+    rec["best_bitstring"] = bits_list(rec.get("best_bitstring"))
+    return rec, source
+
+
+def finish_entry(g, entry, records, limitations):
+    """Turn one solver's runs into its sticker."""
+    from sticker_v1 import make_sticker, validate
+    sticker = make_sticker(records, extra_limitations=limitations)
+    problems = validate(sticker)
+    if problems:
+        raise RuntimeError(f"internal error, invalid sticker: {problems}")
+    label = entry["solver"]
+    if label == "qaoa":
+        noise = float(entry.get("noise", 0) or 0)
+        label = f"qaoa_{entry.get('optimizer', 'COBYLA').lower()}_p{int(entry.get('depth', 1))}" + (f"_noise{noise:g}" if noise else "")
+    detail = qaoa_detail(g, records[-1]) if entry["solver"] == "qaoa" else None
+    slim = [{k: v for k, v in r.items() if k not in ("history", "best_at_budget")} for r in records]
+    # sticker_text is the exact Python JSON: browsers read 1.0 as 1, so re-saving
+    # the parsed object would change the text and break the fingerprint check.
+    return {"key": label, "entry": entry, "records": slim, "sticker": sticker,
+            "sticker_text": json.dumps(sticker, indent=2) + "\n", "detail": detail}
+
+
+def run_job(job):
+    spec = job["spec"]
+    job["status"] = "finding the exact optimum"
+    g, job["optimum"] = prepare(spec["graph"])
     runs = max(1, min(int(spec.get("runs", 10)), LIMITS["runs"]))
     seeds = list(range(int(spec.get("seed", 100)), int(spec.get("seed", 100)) + runs))
     entries = spec["solvers"]
     job["total"] = len(entries) * runs
     for entry in entries:
-        solver = entry["solver"]
-        if solver not in SOLVERS:
-            raise ValueError(f"unknown solver {solver}")
-        records, notes, label = [], [], solver
-        for seed in seeds:
+        check_entry(g, entry)
+        records, source = [], ""
+        for i, seed in enumerate(seeds):
             if job["cancel"]:
                 job["state"] = "cancelled"
                 return
-            job["status"] = f"{entry.get('label', solver)} · run {seeds.index(seed) + 1} of {runs}"
-            if solver == "qaoa":
-                opt = entry.get("optimizer", "COBYLA")
-                if opt not in OPTIMIZERS:
-                    raise ValueError(f"unknown optimizer {opt}")
-                depth = int(entry.get("depth", 1))
-                noise = float(entry.get("noise", 0) or 0)
-                if g.n > LIMITS["qaoa"]:
-                    raise ValueError(f"QAOA simulation is limited to {LIMITS['qaoa']} nodes.")
-                if noise and g.n > LIMITS["noisy"]:
-                    raise ValueError(f"Noisy QAOA is limited to {LIMITS['noisy']} nodes.")
-                cfg, source = tuned("qaoa", opt)
-                options = {**cfg.get("options", {}), **(entry.get("options") or {})}
-                chain = run_qaoa_chain(g, opt, seed, start=entry.get("start", cfg.get("start", "heuristic")),
-                                       optimizer_options=options, budget=int(entry.get("budget", 100)),
-                                       depths=tuple(range(1, depth + 1)), noise=noise, keep_history=True)
-                rec = chain[-1]
-                rec["chain"] = [{"p": r["config"]["p"], "m2": r["m2"], "evaluations": r["evaluations"]} for r in chain]
-                rec["history_all"] = [v for r in chain for v in r.get("history", [])]
-                label = f"qaoa_{opt.lower()}_p{depth}" + (f"_noise{noise:g}" if noise else "")
-            elif solver in ("sa", "pt"):
-                cfg, source = tuned(solver)
-                cfg = {**cfg, **(entry.get("config") or {})}
-                rec = run_classical_config(g, solver, seed, int(cfg["sweeps"]), float(cfg["max_temp"]),
-                                           float(cfg.get("min_temp", 0.1)))
-            else:
-                source = "fixed baseline settings"
-                rec = run_baseline_config(g, solver, seed)
-            rec["best_bitstring"] = bits_list(rec.get("best_bitstring"))
+            job["status"] = f"{entry.get('label', entry['solver'])} · run {i + 1} of {runs}"
+            rec, source = run_one(g, entry, seed)
             records.append(rec)
             job["done"] += 1
-        notes.append(f"Settings: {source}.")
-        sticker = make_sticker(records, extra_limitations=notes)
-        problems = validate(sticker)
-        if problems:
-            raise RuntimeError(f"internal error, invalid sticker: {problems}")
-        detail = qaoa_detail(g, records[-1]) if solver == "qaoa" else None
-        slim = [{k: v for k, v in r.items() if k not in ("history", "best_at_budget")} for r in records]
-        # sticker_text is the exact Python JSON: browsers read 1.0 as 1, so re-saving
-        # the parsed object would change the text and break the fingerprint check.
-        job["results"].append({"key": label, "entry": entry, "records": slim, "sticker": sticker,
-                               "sticker_text": json.dumps(sticker, indent=2) + "\n", "detail": detail})
+        job["results"].append(finish_entry(g, entry, records, [f"Settings: {source}."]))
     job["state"] = "done"
     job["status"] = "finished"
 

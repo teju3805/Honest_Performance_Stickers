@@ -61,7 +61,10 @@ def run_qaoa(graph, gammas, betas):
         circuit,
         initial_state="0" * graph.n,
         optimize="evolution-einsum",
-        simplify=False
+        simplify=False,
+        # HybridQ's defaults, except that gates are only compared as matrices up
+        # to 4 qubits (default 10). Same state, about 24x faster at 10 nodes.
+        compress={"max_n_qubits": 4, "max_n_qubits_matrix": 4},
     )
 
     statevector = np.asarray(result).reshape(-1)
