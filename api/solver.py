@@ -6,6 +6,7 @@ finish_entry. Nothing is kept between requests, so the page asks for a few runs
 at a time and hands the finished runs back when it wants the sticker:
 
     GET  /api/health             versions and limits (?warm=1 also compiles PySA)
+    GET  /api/selftest           runs every solver once on a fixed graph and checks the stickers
     POST /api/run                {graph, entry, seeds} -> as many runs as fit in SLICE seconds
     POST /api/sticker            {graph, entry, raw, source} -> the sticker for those runs
     POST /api/validate, /api/predict   as in the desktop app
@@ -20,6 +21,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 os.environ.setdefault("HYBRIDQ_DISABLE_CPP_CORE", "1")
+os.environ.setdefault("NUMBA_CACHE_DIR", "/tmp/numba")   # the only folder a function may write to
 ROOT = Path(__file__).resolve().parent.parent
 for folder in (ROOT, ROOT / "app", ROOT / "vendor"):
     if str(folder) not in sys.path:
@@ -93,7 +95,27 @@ def predict(_query, body):
     return {"prediction": predict_trees(server.make_graph(json.loads(body)))}
 
 
-GET = {"health": health}
+def selftest(_query, _body):
+    """The page's own steps (run, sticker, validate) for every solver, on a 10-node ring with chords."""
+    graph = {"name": "selftest", "n": 10, "family": "custom",
+             "edges": [[i, (i + 1) % 10, 1] for i in range(10)] + [[0, 5, 1], [1, 6, 1], [2, 7, 1], [3, 8, 1]]}
+    qaoa = {"solver": "qaoa", "depth": 2, "budget": 100, "start": "heuristic", "noise": 0}
+    entries = [{"solver": s} for s in server.SOLVERS if s != "qaoa"] + [{**qaoa, "optimizer": o} for o in server.OPTIMIZERS]
+    entries.append({**qaoa, "optimizer": "COBYLA", "budget": 20, "noise": 0.02, "small": True})
+    out = []
+    for entry in entries:
+        start = time.perf_counter()
+        g = {**graph, "n": 6, "edges": [[i, (i + 1) % 6, 1] for i in range(6)]} if entry.pop("small", None) else graph
+        done = run({}, json.dumps({"graph": g, "entry": entry, "seeds": [100, 101]}))
+        made = sticker({}, json.dumps({"graph": g, "entry": entry, "raw": done["raw"], "source": done["source"]}))
+        out.append({"solver": made["key"], "runs": len(done["raw"]), "grade": made["sticker"]["grade"],
+                    "m2": [r["m2"] for r in made["records"]], "validator": made["records"][0].get("validator"),
+                    "problems": validate({}, made["sticker_text"])["results"][0],
+                    "seconds": round(time.perf_counter() - start, 2)})
+    return {"ok": all(not r["problems"] for r in out), "solvers": out}
+
+
+GET = {"health": health, "selftest": selftest}
 POST = {"run": run, "sticker": sticker, "validate": validate, "predict": predict}
 
 
