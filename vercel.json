@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "",
+  "outputDirectory": "public",
+  "regions": ["bom1"],
+  "functions": {
+    "api/solver.py": { "maxDuration": 300, "excludeFiles": "public/**" }
+  },
+  "rewrites": [{ "source": "/api/:op", "destination": "/api/solver?op=:op" }]
+}
