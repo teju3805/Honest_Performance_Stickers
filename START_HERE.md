@@ -31,14 +31,16 @@ Python **3.10** is required (HybridQ does not install on newer versions).
 ```
 py -3.10 -m venv .venv-hq
 .\.venv-hq\Scripts\Activate.ps1
+$env:HYBRIDQ_DISABLE_CPP_CORE = "1"
 pip install -r requirements.txt
 pip install git+https://github.com/nasa/pysa
 pip install --no-deps git+https://github.com/nasa/hybridq
-$env:HYBRIDQ_DISABLE_CPP_CORE = "1"
 ```
 
 **Linux / macOS / WSL:** the same commands with `python3.10 -m venv .venv-hq`, `source .venv-hq/bin/activate`
-and `export HYBRIDQ_DISABLE_CPP_CORE=1`.
+and `export HYBRIDQ_DISABLE_CPP_CORE=1` (before the `pip install` lines, or HybridQ fails to install).
+
+**Nothing to install:** the app also runs at https://hps-studio.vercel.app.
 
 **Or Docker (any OS):** `docker build -t hps .` then `docker run --rm -it hps`.
 

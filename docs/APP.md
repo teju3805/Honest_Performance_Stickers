@@ -26,7 +26,23 @@ It opens in its own window (the operating system's web view: WebKit on Mac, Edge
 
 Other ways to start it: `python hps.py desktop` (same window, from a terminal) or `python hps.py app` (in your web browser at http://127.0.0.1:8765).
 
-Limits with the real solvers: exact optimum 22 nodes, QAOA 20, noise 10. If no Python service is behind the page (a plain web link), it falls back to the browser engine: JavaScript versions of the algorithms, no COBYLA, QAOA 16 nodes, noise 9, and its stickers say `browser-js` in their provenance.
+Limits with the real solvers: exact optimum 22 nodes, QAOA 20, noise 10. If no Python service is behind the page, it falls back to the browser engine: JavaScript versions of the algorithms, no COBYLA, QAOA 16 nodes, noise 9, and its stickers say `browser-js` in their provenance.
+
+## The website version
+
+**https://hps-studio.vercel.app** is the same app with the same real solvers, running on Vercel, so nobody has to install anything. All four optimizers (COBYLA included), noise, the HybridQ check and Python-made stickers work there.
+
+| | Desktop app | Website |
+|---|---|---|
+| Exact optimum | 22 nodes | 20 nodes |
+| QAOA | 20 nodes | 16 nodes |
+| Noisy QAOA | 10 nodes | 8 nodes |
+| Settings | tuned | tuned only |
+| Timings | one computer | a shared cloud server, so they vary more (each sticker says so) |
+
+After a quiet spell the first run waits around ten seconds while the server wakes. Use the desktop app for anything where run time matters. `https://hps-studio.vercel.app/api/selftest` runs every solver once and reports whether all the stickers are valid.
+
+How it is built: `deploy/api/solver.py` calls the same steps as the desktop server (`prepare`, `run_one`, `finish_entry` in `app/server.py`). The page asks for a few runs at a time, because the server keeps nothing between requests. Goemans-Williamson goes straight to Clarabel, the solver CVXPY uses, which keeps the package under Vercel's size limit. `python deploy/build_web.py OUT_DIR` generates the folder that lives on the `vercel` branch. Do not edit that branch by hand, and note that pushing to it does not redeploy: the Vercel project `hps-studio` is not linked to GitHub, so choose the branch when creating a new deployment.
 
 ## How the browser engine was checked
 
